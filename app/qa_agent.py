@@ -28,6 +28,8 @@ _MODEL_FALLBACKS: dict[str, str] = {
     DEFAULT_MODEL: FALLBACK_MODEL,
     FALLBACK_MODEL: DEFAULT_MODEL,
 }
+DEFAULT_REQUEST_TIMEOUT_MS = 30_000
+_MAX_TRANSIENT_ATTEMPTS = 3
 _TRANSIENT_STATUS_CODES = frozenset({429, 503})
 _TRANSIENT_STATUS_NAMES = frozenset({"UNAVAILABLE", "RESOURCE_EXHAUSTED"})
 _CODE_FENCE_RE = re.compile(r"^```(?:sql)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
@@ -74,15 +76,45 @@ def _is_transient_gemini_error(exc: BaseException) -> bool:
     return getattr(exc, "status", None) in _TRANSIENT_STATUS_NAMES
 
 
+def _is_timeout_error(exc: BaseException) -> bool:
+    """Return True for request or socket timeout exceptions."""
+    if isinstance(exc, TimeoutError):
+        return True
+    return any(cls.__name__ == "TimeoutException" for cls in type(exc).__mro__)
+
+
+def _is_failover_error(exc: BaseException) -> bool:
+    """Return True when an error warrants model failover or fallback summary."""
+    return _is_transient_gemini_error(exc) or _is_timeout_error(exc)
+
+
 def _get_fallback_model(model: str) -> Optional[str]:
     """Return the paired fallback model between flash and flash-lite, if applicable."""
     return _MODEL_FALLBACKS.get(model)
 
 
+def _log_retry_attempt(retry_state: Any) -> None:
+    """Print a brief status line before sleeping for a transient Gemini retry."""
+    exc = retry_state.outcome.exception() if retry_state.outcome else None
+    model = retry_state.kwargs.get("model", "unknown")
+    sleep_s = retry_state.next_action.sleep if retry_state.next_action else 0.0
+    err_label = type(exc).__name__ if exc is not None else "Error"
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    detail = f"{err_label}({code})" if code else err_label
+    print(
+        f"[qa_agent] Transient error ({detail}) on {model}; "
+        f"retrying ({retry_state.attempt_number + 1}/{_MAX_TRANSIENT_ATTEMPTS}) "
+        f"in {sleep_s:.1f}s...",
+        file=sys.stderr,
+        flush=True,
+    )
+
+
 @retry(
     retry=retry_if_exception(_is_transient_gemini_error),
-    wait=wait_exponential(multiplier=1, min=1, max=16),
-    stop=stop_after_attempt(4),
+    wait=wait_exponential(multiplier=1, min=1, max=4),
+    stop=stop_after_attempt(_MAX_TRANSIENT_ATTEMPTS),
+    before_sleep=_log_retry_attempt,
     reraise=True,
 )
 def _generate_content_with_retry(
@@ -117,11 +149,21 @@ def _generate_content_with_fallback(
         )
         return response, model
     except Exception as primary_exc:
-        if not _is_transient_gemini_error(primary_exc):
+        if not _is_failover_error(primary_exc):
             raise
         fallback_model = _get_fallback_model(model)
         if not fallback_model:
             raise
+        reason = (
+            "timed out"
+            if _is_timeout_error(primary_exc)
+            else f"failed after {_MAX_TRANSIENT_ATTEMPTS} attempts"
+        )
+        print(
+            f"[qa_agent] {model} {reason}; falling back to {fallback_model}...",
+            file=sys.stderr,
+            flush=True,
+        )
         response = _generate_content_with_retry(
             client,
             model=fallback_model,
@@ -132,14 +174,18 @@ def _generate_content_with_fallback(
 
 
 def _create_client() -> genai.Client:
-    """Load .env and create a google-genai Client using GEMINI_API_KEY."""
+    """Load .env and create a google-genai Client with a 30s timeout and no SDK retry loop."""
     load_dotenv()
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if not api_key:
         raise RuntimeError(
             "GEMINI_API_KEY is not set. Add it to your environment or .env file."
         )
-    return genai.Client(api_key=api_key)
+    http_options = genai_types.HttpOptions(
+        timeout=DEFAULT_REQUEST_TIMEOUT_MS,
+        retry_options=genai_types.HttpRetryOptions(attempts=1),
+    )
+    return genai.Client(api_key=api_key, http_options=http_options)
 
 
 def _parse_sql_plan(response: Any) -> SQLPlan:
@@ -328,6 +374,7 @@ def answer_question(
     model: Optional[str] = None,
     db_path: Path | str | None = None,
     client: Any | None = None,
+    skip_explanation: bool = False,
 ) -> QAResult:
     """Answer a natural-language question over the e-commerce SQLite database."""
     if not isinstance(question, str) or not question.strip():
@@ -402,6 +449,13 @@ def answer_question(
                     error=last_error,
                 )
 
+            print(
+                f"[qa_agent] SQL attempt {attempt}/{total_allowed_attempts} failed "
+                f"({type(exc).__name__}); retrying SQL generation...",
+                file=sys.stderr,
+                flush=True,
+            )
+
             try:
                 retry_models: list[str] = []
                 retry_plan = _request_sql_plan(
@@ -437,6 +491,18 @@ def answer_question(
             candidate_sql = _strip_sql_fences(retry_plan.sql)
             continue
 
+        if skip_explanation:
+            return QAResult(
+                question=question,
+                status="ANSWERED",
+                sql=sanitized_sql,
+                columns=query_res["columns"],
+                rows=query_res["rows"],
+                truncated=query_res["truncated"],
+                attempts=attempt,
+                explanation="",
+            )
+
         try:
             explanation = _generate_explanation(
                 active_client,
@@ -448,7 +514,7 @@ def answer_question(
                 truncated=query_res["truncated"],
             )
         except Exception as llm_exc:
-            if _is_transient_gemini_error(llm_exc):
+            if _is_failover_error(llm_exc):
                 explanation = _build_fallback_explanation(
                     columns=query_res["columns"],
                     rows=query_res["rows"],
@@ -533,6 +599,11 @@ def main(argv: list[str] | None = None) -> int:
         help=f"Gemini model ID (default: {DEFAULT_MODEL}).",
     )
     parser.add_argument(
+        "--skip-explanation",
+        action="store_true",
+        help="Skip the narrative explanation LLM call after SQL execution.",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Print raw QAResult JSON instead of formatted text.",
@@ -544,6 +615,7 @@ def main(argv: list[str] | None = None) -> int:
         max_rows=args.max_rows,
         max_retries=args.max_retries,
         model=args.model,
+        skip_explanation=args.skip_explanation,
     )
     if args.json:
         print(result.model_dump_json(indent=2))

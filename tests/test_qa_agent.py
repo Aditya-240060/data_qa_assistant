@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import sys
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -309,15 +310,17 @@ class TestQAAgent(unittest.TestCase):
             )
         )
         explain_resp = SimpleNamespace(text="There are 1,000 sellers.")
-        # 4 transient failures exhaust gemini-3.5-flash, then fallback flash-lite succeeds
+        # 3 transient failures exhaust gemini-3.5-flash, then fallback flash-lite succeeds
         client = _make_fake_client(
-            err_503, err_503, err_429, err_503, plan_resp, explain_resp
+            err_503, err_503, err_429, plan_resp, explain_resp
         )
 
+        stderr = io.StringIO()
         original_sleep = qa_agent._generate_content_with_retry.retry.sleep
         qa_agent._generate_content_with_retry.retry.sleep = lambda _: None
         try:
-            result = answer_question("How many sellers are there?", client=client)
+            with redirect_stderr(stderr):
+                result = answer_question("How many sellers are there?", client=client)
         finally:
             qa_agent._generate_content_with_retry.retry.sleep = original_sleep
 
@@ -331,11 +334,13 @@ class TestQAAgent(unittest.TestCase):
                 "gemini-3.5-flash",
                 "gemini-3.5-flash",
                 "gemini-3.5-flash",
-                "gemini-3.5-flash",
                 "gemini-3.5-flash-lite",
                 "gemini-3.5-flash-lite",
             ],
         )
+        stderr_out = stderr.getvalue()
+        self.assertIn("retrying", stderr_out.lower())
+        self.assertIn("falling back to gemini-3.5-flash-lite", stderr_out)
 
     def test_falls_back_from_flash_lite_to_flash_after_transient_retries(self) -> None:
         err_429 = genai_errors.ClientError(
@@ -350,17 +355,18 @@ class TestQAAgent(unittest.TestCase):
         )
         explain_resp = SimpleNamespace(text="There are 8,000 customers.")
         client = _make_fake_client(
-            err_429, err_429, err_429, err_429, plan_resp, explain_resp
+            err_429, err_429, err_429, plan_resp, explain_resp
         )
 
         original_sleep = qa_agent._generate_content_with_retry.retry.sleep
         qa_agent._generate_content_with_retry.retry.sleep = lambda _: None
         try:
-            result = answer_question(
-                "How many customers are there?",
-                model="gemini-3.5-flash-lite",
-                client=client,
-            )
+            with redirect_stderr(io.StringIO()):
+                result = answer_question(
+                    "How many customers are there?",
+                    model="gemini-3.5-flash-lite",
+                    client=client,
+                )
         finally:
             qa_agent._generate_content_with_retry.retry.sleep = original_sleep
 
@@ -370,7 +376,6 @@ class TestQAAgent(unittest.TestCase):
         self.assertEqual(
             models_called,
             [
-                "gemini-3.5-flash-lite",
                 "gemini-3.5-flash-lite",
                 "gemini-3.5-flash-lite",
                 "gemini-3.5-flash-lite",
@@ -404,13 +409,14 @@ class TestQAAgent(unittest.TestCase):
         )
         explain_resp = SimpleNamespace(text="There are 1,000 sellers in the database.")
         client = _make_fake_client(
-            plan_resp, err_503, err_503, err_503, err_503, explain_resp
+            plan_resp, err_503, err_503, err_503, explain_resp
         )
 
         original_sleep = qa_agent._generate_content_with_retry.retry.sleep
         qa_agent._generate_content_with_retry.retry.sleep = lambda _: None
         try:
-            result = answer_question("How many sellers are there?", client=client)
+            with redirect_stderr(io.StringIO()):
+                result = answer_question("How many sellers are there?", client=client)
         finally:
             qa_agent._generate_content_with_retry.retry.sleep = original_sleep
 
@@ -420,7 +426,6 @@ class TestQAAgent(unittest.TestCase):
         self.assertEqual(
             [c["model"] for c in client.models.calls],
             [
-                "gemini-3.5-flash",
                 "gemini-3.5-flash",
                 "gemini-3.5-flash",
                 "gemini-3.5-flash",
@@ -446,14 +451,12 @@ class TestQAAgent(unittest.TestCase):
                 ),
             )
         )
-        # SQL planning succeeds, then explanation fails all 4 attempts on both models
+        # SQL planning succeeds, then explanation fails all 3 attempts on both models
         client = _make_fake_client(
             plan_resp,
             err_503,
             err_503,
             err_503,
-            err_503,
-            err_429,
             err_429,
             err_429,
             err_429,
@@ -462,7 +465,8 @@ class TestQAAgent(unittest.TestCase):
         original_sleep = qa_agent._generate_content_with_retry.retry.sleep
         qa_agent._generate_content_with_retry.retry.sleep = lambda _: None
         try:
-            result = answer_question("How many orders are there by status?", client=client)
+            with redirect_stderr(io.StringIO()):
+                result = answer_question("How many orders are there by status?", client=client)
         finally:
             qa_agent._generate_content_with_retry.retry.sleep = original_sleep
 
@@ -485,13 +489,24 @@ class TestQAAgent(unittest.TestCase):
                 "gemini-3.5-flash",
                 "gemini-3.5-flash",
                 "gemini-3.5-flash",
-                "gemini-3.5-flash",
-                "gemini-3.5-flash-lite",
                 "gemini-3.5-flash-lite",
                 "gemini-3.5-flash-lite",
                 "gemini-3.5-flash-lite",
             ],
         )
+
+    def test_create_client_sets_timeout_and_disables_sdk_retries(self) -> None:
+        with (
+            patch("app.qa_agent.load_dotenv"),
+            patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}, clear=True),
+        ):
+            client = qa_agent._create_client()
+
+        http_opts = client._api_client._http_options
+        self.assertEqual(http_opts.timeout, 30_000)
+        self.assertIsNotNone(http_opts.retry_options)
+        self.assertEqual(http_opts.retry_options.attempts, 1)
+        self.assertEqual(client._api_client._retry.stop.max_attempt_number, 1)
 
     def test_explanation_fallback_formats_single_truncated_and_empty_results(self) -> None:
         single_msg = qa_agent._build_fallback_explanation(
@@ -529,6 +544,52 @@ class TestQAAgent(unittest.TestCase):
         self.assertEqual(result.rows, [[1000]])
         self.assertIsNotNone(result.error)
         self.assertIn("ClientError", result.error or "")
+
+    def test_skip_explanation_skips_second_llm_call(self) -> None:
+        plan_resp = SimpleNamespace(
+            parsed=SQLPlan(
+                can_answer=True,
+                reason="Count orders.",
+                sql="SELECT COUNT(*) AS total_orders FROM orders",
+            )
+        )
+        client = _make_fake_client(plan_resp)
+
+        result = answer_question(
+            "How many total orders are there?",
+            client=client,
+            skip_explanation=True,
+        )
+
+        self.assertEqual(result.status, "ANSWERED")
+        self.assertEqual(result.attempts, 1)
+        self.assertEqual(result.rows, [[20000]])
+        self.assertEqual(result.explanation, "")
+        self.assertIsNone(result.error)
+        self.assertEqual(len(client.models.calls), 1)
+
+    def test_timeout_fails_over_immediately_without_retrying_hung_model(self) -> None:
+        plan_resp = SimpleNamespace(
+            parsed=SQLPlan(
+                can_answer=True,
+                reason="Count sellers.",
+                sql="SELECT COUNT(*) AS seller_count FROM sellers",
+            )
+        )
+        explain_resp = SimpleNamespace(text="There are 1,000 sellers.")
+        client = _make_fake_client(TimeoutError("Read timed out"), plan_resp, explain_resp)
+
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            result = answer_question("How many sellers are there?", client=client)
+
+        self.assertEqual(result.status, "ANSWERED")
+        self.assertEqual(result.rows, [[1000]])
+        self.assertEqual(
+            [c["model"] for c in client.models.calls],
+            ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite"],
+        )
+        self.assertIn("timed out", stderr.getvalue())
 
     def test_cli_json_output(self) -> None:
         fake_res = QAResult(

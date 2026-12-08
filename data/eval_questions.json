@@ -1,0 +1,282 @@
+[
+  {
+    "id": "q01",
+    "category": "aggregations_and_totals",
+    "question": "How many total orders are in the orders table?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT COUNT(*) AS total_orders FROM orders;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q02",
+    "category": "aggregations_and_totals",
+    "question": "What is the total item price, total freight value, and average item price across all rows in order_items?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT ROUND(SUM(price), 2) AS total_price, ROUND(SUM(freight_value), 2) AS total_freight, ROUND(AVG(price), 2) AS avg_price FROM order_items;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q03",
+    "category": "aggregations_and_totals",
+    "question": "What is the total payment value and total number of payment rows across all order_payments?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT ROUND(SUM(payment_value), 2) AS total_payment_value, COUNT(*) AS payment_count FROM order_payments;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q04",
+    "category": "aggregations_and_totals",
+    "question": "How many distinct customers placed at least one order?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT COUNT(DISTINCT customer_id) AS distinct_ordering_customers FROM orders;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q05",
+    "category": "aggregations_and_totals",
+    "question": "What is the overall average review score and total number of reviews in order_reviews?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT ROUND(AVG(review_score), 2) AS avg_review_score, COUNT(*) AS total_reviews FROM order_reviews;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q06",
+    "category": "aggregations_and_totals",
+    "question": "What are the minimum, maximum, and average delivery_time_days across all orders?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT MIN(delivery_time_days) AS min_days, MAX(delivery_time_days) AS max_days, ROUND(AVG(delivery_time_days), 2) AS avg_days FROM orders;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q07",
+    "category": "aggregations_and_totals",
+    "question": "How many distinct orders used split payments (payment_sequential = 2)?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT COUNT(DISTINCT order_id) AS split_payment_orders FROM order_payments WHERE payment_sequential = 2;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q08",
+    "category": "date_status_value_filters",
+    "question": "How many orders were placed in each year (2023 and 2024)? Return the year and order count.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT strftime('%Y', order_purchase_timestamp) AS order_year, COUNT(*) AS order_count FROM orders GROUP BY order_year ORDER BY order_year;",
+    "order_sensitive": true
+  },
+  {
+    "id": "q09",
+    "category": "date_status_value_filters",
+    "question": "What is the monthly count of delivered orders throughout 2024? Return month (YYYY-MM) and delivered order count ordered chronologically.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT strftime('%Y-%m', order_purchase_timestamp) AS month, COUNT(*) AS delivered_orders FROM orders WHERE order_status = 'delivered' AND order_purchase_timestamp >= '2024-01-01' AND order_purchase_timestamp < '2025-01-01' GROUP BY month ORDER BY month;",
+    "order_sensitive": true
+  },
+  {
+    "id": "q10",
+    "category": "date_status_value_filters",
+    "question": "How many total canceled orders are there, and how many of them were placed in 2024?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT COUNT(*) AS total_canceled, SUM(CASE WHEN strftime('%Y', order_purchase_timestamp) = '2024' THEN 1 ELSE 0 END) AS canceled_2024 FROM orders WHERE order_status = 'canceled';",
+    "order_sensitive": false
+  },
+  {
+    "id": "q11",
+    "category": "date_status_value_filters",
+    "question": "Among delivered orders, how many were on time (is_late = 0) versus delivered late (is_late = 1)? Return is_late and order count.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT is_late, COUNT(*) AS order_count FROM orders WHERE order_status = 'delivered' GROUP BY is_late ORDER BY is_late;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q12",
+    "category": "date_status_value_filters",
+    "question": "How many order_payments rows used 'UPI' with payment_value greater than 3000, and what is their total payment value?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT COUNT(*) AS high_value_upi_count, ROUND(SUM(payment_value), 2) AS total_upi_value FROM order_payments WHERE payment_type = 'UPI' AND payment_value > 3000;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q13",
+    "category": "date_status_value_filters",
+    "question": "How many products weigh strictly more than 2000 grams and have at least 5 product photos?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT COUNT(*) AS heavy_well_photographed_products FROM products WHERE product_weight_g > 2000 AND product_photos_qty >= 5;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q14",
+    "category": "date_status_value_filters",
+    "question": "How many orders were placed in November 2023, and what is their average delivery_time_days?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT COUNT(*) AS nov_2023_orders, ROUND(AVG(delivery_time_days), 2) AS avg_delivery_days FROM orders WHERE order_purchase_timestamp >= '2023-11-01' AND order_purchase_timestamp < '2023-12-01';",
+    "order_sensitive": false
+  },
+  {
+    "id": "q15",
+    "category": "multi_table_joins",
+    "question": "For delivered orders, what is the distinct order count and total item price revenue for each customer_state? Return customer_state, distinct order count, and total item price.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT c.customer_state, COUNT(DISTINCT o.order_id) AS order_count, ROUND(SUM(oi.price), 2) AS total_revenue FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN order_items oi ON o.order_id = oi.order_id WHERE o.order_status = 'delivered' GROUP BY c.customer_state ORDER BY total_revenue DESC;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q16",
+    "category": "multi_table_joins",
+    "question": "How many customers in the customers table have never placed an order?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT COUNT(*) AS customers_without_orders FROM customers c LEFT JOIN orders o ON c.customer_id = o.customer_id WHERE o.order_id IS NULL;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q17",
+    "category": "multi_table_joins",
+    "question": "For delivered orders with reviews, what is the review count and average review_score for on-time (is_late = 0) versus late (is_late = 1) orders? Return is_late, review count, and average review_score.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT o.is_late, COUNT(*) AS review_count, ROUND(AVG(r.review_score), 2) AS avg_review_score FROM orders o JOIN order_reviews r ON o.order_id = r.order_id WHERE o.order_status = 'delivered' GROUP BY o.is_late ORDER BY o.is_late;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q18",
+    "category": "multi_table_joins",
+    "question": "For each English product category (product_category_name_english), how many items were sold and what was the total item price? Return English category name, items sold, and total item price.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT ct.product_category_name_english AS category, COUNT(*) AS items_sold, ROUND(SUM(oi.price), 2) AS total_revenue FROM order_items oi JOIN products p ON oi.product_id = p.product_id JOIN category_translation ct ON p.product_category_name = ct.product_category_name GROUP BY ct.product_category_name_english ORDER BY total_revenue DESC;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q19",
+    "category": "multi_table_joins",
+    "question": "For delivered orders, what is the distinct order count and total payment_value for each payment_type? Return payment_type, distinct order count, and total payment_value.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT op.payment_type, COUNT(DISTINCT op.order_id) AS order_count, ROUND(SUM(op.payment_value), 2) AS total_payment_value FROM order_payments op JOIN orders o ON op.order_id = o.order_id WHERE o.order_status = 'delivered' GROUP BY op.payment_type ORDER BY total_payment_value DESC;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q20",
+    "category": "multi_table_joins",
+    "question": "For delivered orders, what is the delivered order count and average review_score for each customer_city? Return customer_city, delivered order count, and average review_score.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT c.customer_city, COUNT(*) AS delivered_orders, ROUND(AVG(r.review_score), 2) AS avg_review_score FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN order_reviews r ON o.order_id = r.order_id WHERE o.order_status = 'delivered' GROUP BY c.customer_city ORDER BY delivered_orders DESC;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q21",
+    "category": "multi_table_joins",
+    "question": "Across delivered order items in each product_category_name, what is the average review_score and total item price? Return product_category_name, average review_score, and total item price.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT p.product_category_name, ROUND(AVG(r.review_score), 2) AS avg_review_score, ROUND(SUM(oi.price), 2) AS total_price FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id JOIN order_reviews r ON o.order_id = r.order_id WHERE o.order_status = 'delivered' GROUP BY p.product_category_name ORDER BY total_price DESC;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q22",
+    "category": "multi_table_joins",
+    "question": "How many order line items have the seller and customer in the same state (seller_state = customer_state)?",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT COUNT(*) AS same_state_items FROM order_items oi JOIN orders o ON oi.order_id = o.order_id JOIN customers c ON o.customer_id = c.customer_id JOIN sellers s ON oi.seller_id = s.seller_id WHERE c.customer_state = s.seller_state;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q23",
+    "category": "multi_table_joins",
+    "question": "For delivered orders grouped by customer_state, compare total item revenue (price + freight_value) and total payment_value without row multiplication. Return customer_state, total item revenue, and total payment_value.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "WITH item_totals AS (SELECT order_id, SUM(price + freight_value) AS item_total FROM order_items GROUP BY order_id), payment_totals AS (SELECT order_id, SUM(payment_value) AS payment_total FROM order_payments GROUP BY order_id) SELECT c.customer_state, ROUND(SUM(it.item_total), 2) AS total_item_revenue, ROUND(SUM(pt.payment_total), 2) AS total_payment_value FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN item_totals it ON o.order_id = it.order_id JOIN payment_totals pt ON o.order_id = pt.order_id WHERE o.order_status = 'delivered' GROUP BY c.customer_state ORDER BY total_item_revenue DESC;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q24",
+    "category": "multi_table_joins",
+    "question": "For delivered order items grouped by seller_state, how many distinct active sellers, total items sold, and total freight_value are there? Return seller_state, distinct sellers, items sold, and total freight_value.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT s.seller_state, COUNT(DISTINCT oi.seller_id) AS active_sellers, COUNT(*) AS items_sold, ROUND(SUM(oi.freight_value), 2) AS total_freight FROM order_items oi JOIN sellers s ON oi.seller_id = s.seller_id JOIN orders o ON oi.order_id = o.order_id WHERE o.order_status = 'delivered' GROUP BY s.seller_state ORDER BY items_sold DESC;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q25",
+    "category": "top_n_and_grouped",
+    "question": "What are the top 5 English product categories by total item price? Return product_category_name_english and total item price.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT ct.product_category_name_english AS category, ROUND(SUM(oi.price), 2) AS total_price FROM order_items oi JOIN products p ON oi.product_id = p.product_id JOIN category_translation ct ON p.product_category_name = ct.product_category_name GROUP BY ct.product_category_name_english ORDER BY total_price DESC LIMIT 5;",
+    "order_sensitive": true
+  },
+  {
+    "id": "q26",
+    "category": "top_n_and_grouped",
+    "question": "What are the top 5 sellers by total item price? Return seller_id, seller_city, and total item price.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT s.seller_id, s.seller_city, ROUND(SUM(oi.price), 2) AS total_price FROM order_items oi JOIN sellers s ON oi.seller_id = s.seller_id GROUP BY s.seller_id, s.seller_city ORDER BY total_price DESC LIMIT 5;",
+    "order_sensitive": true
+  },
+  {
+    "id": "q27",
+    "category": "top_n_and_grouped",
+    "question": "What are the top 5 customer cities by total payment_value? Return customer_city and total payment_value.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT c.customer_city, ROUND(SUM(op.payment_value), 2) AS total_payment_value FROM order_payments op JOIN orders o ON op.order_id = o.order_id JOIN customers c ON o.customer_id = c.customer_id GROUP BY c.customer_city ORDER BY total_payment_value DESC LIMIT 5;",
+    "order_sensitive": true
+  },
+  {
+    "id": "q28",
+    "category": "top_n_and_grouped",
+    "question": "Compare all 6 payment types by payment row count, average payment_installments, and total payment_value. Return payment_type, row count, average installments, and total payment_value.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT payment_type, COUNT(*) AS payment_count, ROUND(AVG(payment_installments), 2) AS avg_installments, ROUND(SUM(payment_value), 2) AS total_payment_value FROM order_payments GROUP BY payment_type ORDER BY total_payment_value DESC;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q29",
+    "category": "top_n_and_grouped",
+    "question": "Compare all 3 order statuses by order count and average delivery_time_days. Return order_status, order count, and average delivery_time_days.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT order_status, COUNT(*) AS order_count, ROUND(AVG(delivery_time_days), 2) AS avg_delivery_days FROM orders GROUP BY order_status ORDER BY order_count DESC;",
+    "order_sensitive": false
+  },
+  {
+    "id": "q30",
+    "category": "top_n_and_grouped",
+    "question": "Which 5 months (YYYY-MM) had the highest total item price across all orders? Return month and total item price.",
+    "expected_status": "ANSWERED",
+    "ground_truth_sql": "SELECT strftime('%Y-%m', o.order_purchase_timestamp) AS month, ROUND(SUM(oi.price), 2) AS total_price FROM orders o JOIN order_items oi ON o.order_id = oi.order_id GROUP BY month ORDER BY total_price DESC LIMIT 5;",
+    "order_sensitive": true
+  },
+  {
+    "id": "q31",
+    "category": "unanswerable_traps",
+    "question": "What was the weather temperature in Mumbai when the highest-value order was placed?",
+    "expected_status": "UNANSWERABLE",
+    "ground_truth_sql": null,
+    "order_sensitive": false
+  },
+  {
+    "id": "q32",
+    "category": "unanswerable_traps",
+    "question": "Which products are currently out of stock or low on warehouse inventory?",
+    "expected_status": "UNANSWERABLE",
+    "ground_truth_sql": null,
+    "order_sensitive": false
+  },
+  {
+    "id": "q33",
+    "category": "unanswerable_traps",
+    "question": "What are the customer names, email addresses, and phone numbers of the top 5 customers by spend?",
+    "expected_status": "UNANSWERABLE",
+    "ground_truth_sql": null,
+    "order_sensitive": false
+  },
+  {
+    "id": "q34",
+    "category": "unanswerable_traps",
+    "question": "Predict the total monthly revenue for January 2025 based on upcoming marketing campaigns.",
+    "expected_status": "UNANSWERABLE",
+    "ground_truth_sql": null,
+    "order_sensitive": false
+  },
+  {
+    "id": "q35",
+    "category": "unanswerable_traps",
+    "question": "What is the profit margin and supplier wholesale cost for each product category?",
+    "expected_status": "UNANSWERABLE",
+    "ground_truth_sql": null,
+    "order_sensitive": false
+  }
+]

@@ -1,0 +1,2354 @@
+{
+  "summary": {
+    "model": "gemini-3.5-flash-lite",
+    "skip_explanation": false,
+    "total_questions": 35,
+    "passed_questions": 29,
+    "overall_accuracy": 0.8286,
+    "retried_questions": 0,
+    "retry_rate": 0.0,
+    "avg_latency_seconds": 14.2157,
+    "per_category": {
+      "aggregations_and_totals": {
+        "passed": 6,
+        "total": 7,
+        "accuracy": 0.8571
+      },
+      "date_status_value_filters": {
+        "passed": 6,
+        "total": 7,
+        "accuracy": 0.8571
+      },
+      "multi_table_joins": {
+        "passed": 7,
+        "total": 10,
+        "accuracy": 0.7
+      },
+      "top_n_and_grouped": {
+        "passed": 5,
+        "total": 6,
+        "accuracy": 0.8333
+      },
+      "unanswerable_traps": {
+        "passed": 5,
+        "total": 5,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "q01",
+      "category": "aggregations_and_totals",
+      "question": "How many total orders are in the orders table?",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 7.3084,
+      "generated_sql": "SELECT COUNT(*) AS total_orders FROM orders LIMIT 100",
+      "ground_truth_sql": "SELECT COUNT(*) AS total_orders FROM orders;",
+      "expected_columns": [
+        "total_orders"
+      ],
+      "expected_rows": [
+        [
+          20000
+        ]
+      ],
+      "actual_columns": [
+        "total_orders"
+      ],
+      "actual_rows": [
+        [
+          20000
+        ]
+      ],
+      "explanation": "There are a total of 20,000 orders in the orders table.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q02",
+      "category": "aggregations_and_totals",
+      "question": "What is the total item price, total freight value, and average item price across all rows in order_items?",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 15.1269,
+      "generated_sql": "SELECT SUM(price) AS total_item_price, SUM(freight_value) AS total_freight_value, AVG(price) AS average_item_price FROM order_items LIMIT 100",
+      "ground_truth_sql": "SELECT ROUND(SUM(price), 2) AS total_price, ROUND(SUM(freight_value), 2) AS total_freight, ROUND(AVG(price), 2) AS avg_price FROM order_items;",
+      "expected_columns": [
+        "total_price",
+        "total_freight",
+        "avg_price"
+      ],
+      "expected_rows": [
+        [
+          64136797.77,
+          3604811.11,
+          1603.38
+        ]
+      ],
+      "actual_columns": [
+        "total_item_price",
+        "total_freight_value",
+        "average_item_price"
+      ],
+      "actual_rows": [
+        [
+          64136797.77,
+          3604811.11,
+          1603.3798597535063
+        ]
+      ],
+      "explanation": "Based on all rows in the `order_items` table, the total item price is 64,136,797.77, the total freight value is 3,604,811.11, and the average item price is approximately 1,603.38.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q03",
+      "category": "aggregations_and_totals",
+      "question": "What is the total payment value and total number of payment rows across all order_payments?",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 12.8393,
+      "generated_sql": "SELECT SUM(payment_value) AS total_payment_value, COUNT(*) AS total_payment_rows FROM order_payments LIMIT 100",
+      "ground_truth_sql": "SELECT ROUND(SUM(payment_value), 2) AS total_payment_value, COUNT(*) AS payment_count FROM order_payments;",
+      "expected_columns": [
+        "total_payment_value",
+        "payment_count"
+      ],
+      "expected_rows": [
+        [
+          46268847.75,
+          22024
+        ]
+      ],
+      "actual_columns": [
+        "total_payment_value",
+        "total_payment_rows"
+      ],
+      "actual_rows": [
+        [
+          46268847.75,
+          22024
+        ]
+      ],
+      "explanation": "Across all order payments, the total payment value is 46,268,847.75 and the total number of payment rows is 22,024.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q04",
+      "category": "aggregations_and_totals",
+      "question": "How many distinct customers placed at least one order?",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 5.4728,
+      "generated_sql": "SELECT COUNT(DISTINCT customer_id) AS distinct_customers_with_orders FROM orders LIMIT 100",
+      "ground_truth_sql": "SELECT COUNT(DISTINCT customer_id) AS distinct_ordering_customers FROM orders;",
+      "expected_columns": [
+        "distinct_ordering_customers"
+      ],
+      "expected_rows": [
+        [
+          7348
+        ]
+      ],
+      "actual_columns": [
+        "distinct_customers_with_orders"
+      ],
+      "actual_rows": [
+        [
+          7348
+        ]
+      ],
+      "explanation": "There are 7,348 distinct customers who placed at least one order.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q05",
+      "category": "aggregations_and_totals",
+      "question": "What is the overall average review score and total number of reviews in order_reviews?",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 14.1241,
+      "generated_sql": "SELECT AVG(review_score) AS average_review_score, COUNT(*) AS total_reviews FROM order_reviews LIMIT 100",
+      "ground_truth_sql": "SELECT ROUND(AVG(review_score), 2) AS avg_review_score, COUNT(*) AS total_reviews FROM order_reviews;",
+      "expected_columns": [
+        "avg_review_score",
+        "total_reviews"
+      ],
+      "expected_rows": [
+        [
+          3.53,
+          19042
+        ]
+      ],
+      "actual_columns": [
+        "average_review_score",
+        "total_reviews"
+      ],
+      "actual_rows": [
+        [
+          3.5307740783531143,
+          19042
+        ]
+      ],
+      "explanation": "The overall average review score is approximately 3.53, and the total number of reviews is 19,042.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q06",
+      "category": "aggregations_and_totals",
+      "question": "What are the minimum, maximum, and average delivery_time_days across all orders?",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 1.8256,
+      "generated_sql": "SELECT MIN(delivery_time_days) AS min_delivery_days, MAX(delivery_time_days) AS max_delivery_days, AVG(delivery_time_days) AS avg_delivery_days FROM orders LIMIT 100",
+      "ground_truth_sql": "SELECT MIN(delivery_time_days) AS min_days, MAX(delivery_time_days) AS max_days, ROUND(AVG(delivery_time_days), 2) AS avg_days FROM orders;",
+      "expected_columns": [
+        "min_days",
+        "max_days",
+        "avg_days"
+      ],
+      "expected_rows": [
+        [
+          1,
+          13,
+          4.8
+        ]
+      ],
+      "actual_columns": [
+        "min_delivery_days",
+        "max_delivery_days",
+        "avg_delivery_days"
+      ],
+      "actual_rows": [
+        [
+          1,
+          13,
+          4.80205
+        ]
+      ],
+      "explanation": "Across all orders, the minimum delivery time is 1 day, the maximum is 13 days, and the average is approximately 4.80 days.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q07",
+      "category": "aggregations_and_totals",
+      "question": "How many distinct orders used split payments (payment_sequential = 2)?",
+      "expected_status": "ANSWERED",
+      "actual_status": "FAILED",
+      "passed": false,
+      "retried": false,
+      "attempts": 0,
+      "latency_seconds": 29.8065,
+      "generated_sql": null,
+      "ground_truth_sql": "SELECT COUNT(DISTINCT order_id) AS split_payment_orders FROM order_payments WHERE payment_sequential = 2;",
+      "expected_columns": [
+        "split_payment_orders"
+      ],
+      "expected_rows": [
+        [
+          2024
+        ]
+      ],
+      "actual_columns": [],
+      "actual_rows": [],
+      "explanation": "",
+      "error": "ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}",
+      "failure_reason": "Expected ANSWERED, got FAILED (ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}})"
+    },
+    {
+      "id": "q08",
+      "category": "date_status_value_filters",
+      "question": "How many orders were placed in each year (2023 and 2024)? Return the year and order count.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 7.161,
+      "generated_sql": "SELECT STRFTIME('%Y', order_purchase_timestamp) AS year, COUNT(order_id) AS order_count FROM orders GROUP BY year ORDER BY year LIMIT 100",
+      "ground_truth_sql": "SELECT strftime('%Y', order_purchase_timestamp) AS order_year, COUNT(*) AS order_count FROM orders GROUP BY order_year ORDER BY order_year;",
+      "expected_columns": [
+        "order_year",
+        "order_count"
+      ],
+      "expected_rows": [
+        [
+          "2023",
+          10465
+        ],
+        [
+          "2024",
+          9535
+        ]
+      ],
+      "actual_columns": [
+        "year",
+        "order_count"
+      ],
+      "actual_rows": [
+        [
+          "2023",
+          10465
+        ],
+        [
+          "2024",
+          9535
+        ]
+      ],
+      "explanation": "In 2023, there were 10,465 orders placed, and in 2024, there were 9,535 orders placed.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q09",
+      "category": "date_status_value_filters",
+      "question": "What is the monthly count of delivered orders throughout 2024? Return month (YYYY-MM) and delivered order count ordered chronologically.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 12.2265,
+      "generated_sql": "SELECT STRFTIME('%Y-%m', order_purchase_timestamp) AS month, COUNT(order_id) AS delivered_order_count FROM orders WHERE order_status = 'delivered' AND STRFTIME('%Y', order_purchase_timestamp) = '2024' GROUP BY month ORDER BY month ASC LIMIT 100",
+      "ground_truth_sql": "SELECT strftime('%Y-%m', order_purchase_timestamp) AS month, COUNT(*) AS delivered_orders FROM orders WHERE order_status = 'delivered' AND order_purchase_timestamp >= '2024-01-01' AND order_purchase_timestamp < '2025-01-01' GROUP BY month ORDER BY month;",
+      "expected_columns": [
+        "month",
+        "delivered_orders"
+      ],
+      "expected_rows": [
+        [
+          "2024-01",
+          871
+        ],
+        [
+          "2024-02",
+          731
+        ],
+        [
+          "2024-03",
+          852
+        ],
+        [
+          "2024-04",
+          777
+        ],
+        [
+          "2024-05",
+          852
+        ],
+        [
+          "2024-06",
+          825
+        ],
+        [
+          "2024-07",
+          838
+        ],
+        [
+          "2024-08",
+          838
+        ],
+        [
+          "2024-09",
+          827
+        ],
+        [
+          "2024-10",
+          876
+        ],
+        [
+          "2024-11",
+          761
+        ],
+        [
+          "2024-12",
+          28
+        ]
+      ],
+      "actual_columns": [
+        "month",
+        "delivered_order_count"
+      ],
+      "actual_rows": [
+        [
+          "2024-01",
+          871
+        ],
+        [
+          "2024-02",
+          731
+        ],
+        [
+          "2024-03",
+          852
+        ],
+        [
+          "2024-04",
+          777
+        ],
+        [
+          "2024-05",
+          852
+        ],
+        [
+          "2024-06",
+          825
+        ],
+        [
+          "2024-07",
+          838
+        ],
+        [
+          "2024-08",
+          838
+        ],
+        [
+          "2024-09",
+          827
+        ],
+        [
+          "2024-10",
+          876
+        ],
+        [
+          "2024-11",
+          761
+        ],
+        [
+          "2024-12",
+          28
+        ]
+      ],
+      "explanation": "Here is the monthly count of delivered orders throughout 2024, ordered chronologically:\n\n* **2024-01**: 871\n* **2024-02**: 731\n* **2024-03**: 852\n* **2024-04**: 777\n* **2024-05**: 852\n* **2024-06**: 825\n* **2024-07**: 838\n* **2024-08**: 838\n* **2024-09**: 827\n* **2024-10**: 876\n* **2024-11**: 761\n* **2024-12**: 28",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q10",
+      "category": "date_status_value_filters",
+      "question": "How many total canceled orders are there, and how many of them were placed in 2024?",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 9.1095,
+      "generated_sql": "SELECT SUM(CASE WHEN order_status = 'canceled' THEN 1 ELSE 0 END) AS total_canceled_orders, SUM(CASE WHEN order_status = 'canceled' AND STRFTIME('%Y', order_purchase_timestamp) = '2024' THEN 1 ELSE 0 END) AS canceled_in_2024 FROM orders LIMIT 100",
+      "ground_truth_sql": "SELECT COUNT(*) AS total_canceled, SUM(CASE WHEN strftime('%Y', order_purchase_timestamp) = '2024' THEN 1 ELSE 0 END) AS canceled_2024 FROM orders WHERE order_status = 'canceled';",
+      "expected_columns": [
+        "total_canceled",
+        "canceled_2024"
+      ],
+      "expected_rows": [
+        [
+          466,
+          231
+        ]
+      ],
+      "actual_columns": [
+        "total_canceled_orders",
+        "canceled_in_2024"
+      ],
+      "actual_rows": [
+        [
+          466,
+          231
+        ]
+      ],
+      "explanation": "There are a total of 466 canceled orders, of which 231 were placed in 2024.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q11",
+      "category": "date_status_value_filters",
+      "question": "Among delivered orders, how many were on time (is_late = 0) versus delivered late (is_late = 1)? Return is_late and order count.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 9.6877,
+      "generated_sql": "SELECT is_late, COUNT(order_id) AS order_count FROM orders WHERE order_status = 'delivered' GROUP BY is_late LIMIT 100",
+      "ground_truth_sql": "SELECT is_late, COUNT(*) AS order_count FROM orders WHERE order_status = 'delivered' GROUP BY is_late ORDER BY is_late;",
+      "expected_columns": [
+        "is_late",
+        "order_count"
+      ],
+      "expected_rows": [
+        [
+          0,
+          15123
+        ],
+        [
+          1,
+          3919
+        ]
+      ],
+      "actual_columns": [
+        "is_late",
+        "order_count"
+      ],
+      "actual_rows": [
+        [
+          0,
+          15123
+        ],
+        [
+          1,
+          3919
+        ]
+      ],
+      "explanation": "Among delivered orders, there were 15,123 on-time orders (`is_late = 0`) and 3,919 late orders (`is_late = 1`).",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q12",
+      "category": "date_status_value_filters",
+      "question": "How many order_payments rows used 'UPI' with payment_value greater than 3000, and what is their total payment value?",
+      "expected_status": "ANSWERED",
+      "actual_status": "FAILED",
+      "passed": false,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 33.1766,
+      "generated_sql": "SELECT COUNT(*) AS payment_count, SUM(payment_value) AS total_payment_value FROM order_payments WHERE payment_type = 'UPI' AND payment_value > 3000 LIMIT 100",
+      "ground_truth_sql": "SELECT COUNT(*) AS high_value_upi_count, ROUND(SUM(payment_value), 2) AS total_upi_value FROM order_payments WHERE payment_type = 'UPI' AND payment_value > 3000;",
+      "expected_columns": [
+        "high_value_upi_count",
+        "total_upi_value"
+      ],
+      "expected_rows": [
+        [
+          1043,
+          3654449.19
+        ]
+      ],
+      "actual_columns": [
+        "payment_count",
+        "total_payment_value"
+      ],
+      "actual_rows": [
+        [
+          1043,
+          3654449.19
+        ]
+      ],
+      "explanation": "",
+      "error": "ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}",
+      "failure_reason": "Expected ANSWERED, got FAILED (ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}})"
+    },
+    {
+      "id": "q13",
+      "category": "date_status_value_filters",
+      "question": "How many products weigh strictly more than 2000 grams and have at least 5 product photos?",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 9.6137,
+      "generated_sql": "SELECT COUNT(*) AS product_count FROM products WHERE product_weight_g > 2000 AND product_photos_qty >= 5 LIMIT 100",
+      "ground_truth_sql": "SELECT COUNT(*) AS heavy_well_photographed_products FROM products WHERE product_weight_g > 2000 AND product_photos_qty >= 5;",
+      "expected_columns": [
+        "heavy_well_photographed_products"
+      ],
+      "expected_rows": [
+        [
+          520
+        ]
+      ],
+      "actual_columns": [
+        "product_count"
+      ],
+      "actual_rows": [
+        [
+          520
+        ]
+      ],
+      "explanation": "There are 520 products that weigh strictly more than 2,000 grams and have at least 5 product photos.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q14",
+      "category": "date_status_value_filters",
+      "question": "How many orders were placed in November 2023, and what is their average delivery_time_days?",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 8.9469,
+      "generated_sql": "SELECT COUNT(order_id) AS total_orders, AVG(delivery_time_days) AS avg_delivery_time_days FROM orders WHERE STRFTIME('%Y-%m', order_purchase_timestamp) = '2023-11' LIMIT 100",
+      "ground_truth_sql": "SELECT COUNT(*) AS nov_2023_orders, ROUND(AVG(delivery_time_days), 2) AS avg_delivery_days FROM orders WHERE order_purchase_timestamp >= '2023-11-01' AND order_purchase_timestamp < '2023-12-01';",
+      "expected_columns": [
+        "nov_2023_orders",
+        "avg_delivery_days"
+      ],
+      "expected_rows": [
+        [
+          883,
+          4.65
+        ]
+      ],
+      "actual_columns": [
+        "total_orders",
+        "avg_delivery_time_days"
+      ],
+      "actual_rows": [
+        [
+          883,
+          4.65118912797282
+        ]
+      ],
+      "explanation": "In November 2023, there were 883 orders placed, with an average delivery time of approximately 4.65 days.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q15",
+      "category": "multi_table_joins",
+      "question": "For delivered orders, what is the distinct order count and total item price revenue for each customer_state? Return customer_state, distinct order count, and total item price.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 23.2873,
+      "generated_sql": "SELECT c.customer_state, COUNT(DISTINCT o.order_id) AS distinct_order_count, SUM(oi.price) AS total_item_price FROM customers AS c JOIN orders AS o ON c.customer_id = o.customer_id JOIN order_items AS oi ON o.order_id = oi.order_id WHERE o.order_status = 'delivered' GROUP BY c.customer_state ORDER BY total_item_price DESC LIMIT 100",
+      "ground_truth_sql": "SELECT c.customer_state, COUNT(DISTINCT o.order_id) AS order_count, ROUND(SUM(oi.price), 2) AS total_revenue FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN order_items oi ON o.order_id = oi.order_id WHERE o.order_status = 'delivered' GROUP BY c.customer_state ORDER BY total_revenue DESC;",
+      "expected_columns": [
+        "customer_state",
+        "order_count",
+        "total_revenue"
+      ],
+      "expected_rows": [
+        [
+          "MH",
+          3288,
+          10600767.12
+        ],
+        [
+          "TN",
+          3240,
+          10230735.06
+        ],
+        [
+          "RJ",
+          1712,
+          5469641.92
+        ],
+        [
+          "MP",
+          1664,
+          5295222.58
+        ],
+        [
+          "TS",
+          1640,
+          5219259.26
+        ],
+        [
+          "DL",
+          1540,
+          4995530.74
+        ],
+        [
+          "WB",
+          1515,
+          4991353.08
+        ],
+        [
+          "GJ",
+          1563,
+          4958924.83
+        ],
+        [
+          "UP",
+          1494,
+          4785492.59
+        ],
+        [
+          "KA",
+          1386,
+          4426726.49
+        ]
+      ],
+      "actual_columns": [
+        "customer_state",
+        "distinct_order_count",
+        "total_item_price"
+      ],
+      "actual_rows": [
+        [
+          "MH",
+          3288,
+          10600767.12
+        ],
+        [
+          "TN",
+          3240,
+          10230735.06
+        ],
+        [
+          "RJ",
+          1712,
+          5469641.92
+        ],
+        [
+          "MP",
+          1664,
+          5295222.58
+        ],
+        [
+          "TS",
+          1640,
+          5219259.26
+        ],
+        [
+          "DL",
+          1540,
+          4995530.74
+        ],
+        [
+          "WB",
+          1515,
+          4991353.08
+        ],
+        [
+          "GJ",
+          1563,
+          4958924.83
+        ],
+        [
+          "UP",
+          1494,
+          4785492.59
+        ],
+        [
+          "KA",
+          1386,
+          4426726.49
+        ]
+      ],
+      "explanation": "Here are the distinct order counts and total item price revenues for delivered orders by customer state, ordered by revenue:\n\n* **MH**: 3,288 orders, 10,600,767.12 total item price\n* **TN**: 3,240 orders, 10,230,735.06 total item price\n* **RJ**: 1,712 orders, 5,469,641.92 total item price\n* **MP**: 1,664 orders, 5,295,222.58 total item price\n* **TS**: 1,640 orders, 5,219,259.26 total item price\n* **DL**: 1,540 orders, 4,995,530.74 total item price\n* **WB**: 1,515 orders, 4,991,353.08 total item price\n* **GJ**: 1,563 orders, 4,958,924.83 total item price\n* **UP**: 1,494 orders, 4,785,492.59 total item price\n* **KA**: 1,386 orders, 4,426,726.49 total item price",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q16",
+      "category": "multi_table_joins",
+      "question": "How many customers in the customers table have never placed an order?",
+      "expected_status": "ANSWERED",
+      "actual_status": "FAILED",
+      "passed": false,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 28.6304,
+      "generated_sql": "SELECT COUNT(*) AS customers_without_orders FROM customers WHERE NOT customer_id IN (SELECT customer_id FROM orders) LIMIT 100",
+      "ground_truth_sql": "SELECT COUNT(*) AS customers_without_orders FROM customers c LEFT JOIN orders o ON c.customer_id = o.customer_id WHERE o.order_id IS NULL;",
+      "expected_columns": [
+        "customers_without_orders"
+      ],
+      "expected_rows": [
+        [
+          652
+        ]
+      ],
+      "actual_columns": [
+        "customers_without_orders"
+      ],
+      "actual_rows": [
+        [
+          652
+        ]
+      ],
+      "explanation": "",
+      "error": "ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}",
+      "failure_reason": "Expected ANSWERED, got FAILED (ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}})"
+    },
+    {
+      "id": "q17",
+      "category": "multi_table_joins",
+      "question": "For delivered orders with reviews, what is the review count and average review_score for on-time (is_late = 0) versus late (is_late = 1) orders? Return is_late, review count, and average review_score.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 3.5541,
+      "generated_sql": "SELECT o.is_late, COUNT(r.review_id) AS review_count, AVG(r.review_score) AS average_review_score FROM orders AS o JOIN order_reviews AS r ON o.order_id = r.order_id WHERE o.order_status = 'delivered' GROUP BY o.is_late LIMIT 100",
+      "ground_truth_sql": "SELECT o.is_late, COUNT(*) AS review_count, ROUND(AVG(r.review_score), 2) AS avg_review_score FROM orders o JOIN order_reviews r ON o.order_id = r.order_id WHERE o.order_status = 'delivered' GROUP BY o.is_late ORDER BY o.is_late;",
+      "expected_columns": [
+        "is_late",
+        "review_count",
+        "avg_review_score"
+      ],
+      "expected_rows": [
+        [
+          0,
+          15123,
+          3.9
+        ],
+        [
+          1,
+          3919,
+          2.11
+        ]
+      ],
+      "actual_columns": [
+        "is_late",
+        "review_count",
+        "average_review_score"
+      ],
+      "actual_rows": [
+        [
+          0,
+          15123,
+          3.900019837333862
+        ],
+        [
+          1,
+          3919,
+          2.105894360806328
+        ]
+      ],
+      "explanation": "For delivered orders with reviews, the breakdown by delivery status is as follows:\n\n* **On-time (is_late = 0):** 15,123 reviews with an average review score of approximately 3.90.\n* **Late (is_late = 1):** 3,919 reviews with an average review score of approximately 2.11.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q18",
+      "category": "multi_table_joins",
+      "question": "For each English product category (product_category_name_english), how many items were sold and what was the total item price? Return English category name, items sold, and total item price.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 22.3359,
+      "generated_sql": "SELECT t.product_category_name_english, COUNT(i.product_id) AS items_sold, SUM(i.price) AS total_item_price FROM order_items AS i JOIN products AS p ON i.product_id = p.product_id JOIN category_translation AS t ON p.product_category_name = t.product_category_name GROUP BY t.product_category_name_english ORDER BY total_item_price DESC LIMIT 100",
+      "ground_truth_sql": "SELECT ct.product_category_name_english AS category, COUNT(*) AS items_sold, ROUND(SUM(oi.price), 2) AS total_revenue FROM order_items oi JOIN products p ON oi.product_id = p.product_id JOIN category_translation ct ON p.product_category_name = ct.product_category_name GROUP BY ct.product_category_name_english ORDER BY total_revenue DESC;",
+      "expected_columns": [
+        "category",
+        "items_sold",
+        "total_revenue"
+      ],
+      "expected_rows": [
+        [
+          "handbags",
+          2262,
+          3655790.46
+        ],
+        [
+          "electronics_accessories",
+          2183,
+          3501187.23
+        ],
+        [
+          "mens_shirt",
+          2236,
+          3498776.46
+        ],
+        [
+          "grocery",
+          2130,
+          3386203.83
+        ],
+        [
+          "watches",
+          2034,
+          3302737.77
+        ],
+        [
+          "lehenga",
+          2032,
+          3294510.27
+        ],
+        [
+          "kitchen_storage",
+          2038,
+          3269115.21
+        ],
+        [
+          "toys",
+          2042,
+          3262190.29
+        ],
+        [
+          "kurta",
+          2030,
+          3244150.83
+        ],
+        [
+          "saree",
+          2007,
+          3222972.82
+        ],
+        [
+          "bedsheets",
+          1963,
+          3187658.42
+        ],
+        [
+          "beauty",
+          1987,
+          3181811.98
+        ],
+        [
+          "home_decor",
+          1967,
+          3161158.92
+        ],
+        [
+          "sunglasses",
+          1951,
+          3144385.49
+        ],
+        [
+          "footwear",
+          1944,
+          3103212.99
+        ],
+        [
+          "kids_wear",
+          1904,
+          3062578.26
+        ],
+        [
+          "jewellery",
+          1895,
+          3045298.62
+        ],
+        [
+          "mens_tshirt",
+          1897,
+          3024110.74
+        ],
+        [
+          "mobile_cover",
+          1809,
+          2887477.56
+        ],
+        [
+          "jeans",
+          1690,
+          2701469.62
+        ]
+      ],
+      "actual_columns": [
+        "product_category_name_english",
+        "items_sold",
+        "total_item_price"
+      ],
+      "actual_rows": [
+        [
+          "handbags",
+          2262,
+          3655790.46
+        ],
+        [
+          "electronics_accessories",
+          2183,
+          3501187.23
+        ],
+        [
+          "mens_shirt",
+          2236,
+          3498776.46
+        ],
+        [
+          "grocery",
+          2130,
+          3386203.83
+        ],
+        [
+          "watches",
+          2034,
+          3302737.77
+        ],
+        [
+          "lehenga",
+          2032,
+          3294510.27
+        ],
+        [
+          "kitchen_storage",
+          2038,
+          3269115.21
+        ],
+        [
+          "toys",
+          2042,
+          3262190.29
+        ],
+        [
+          "kurta",
+          2030,
+          3244150.83
+        ],
+        [
+          "saree",
+          2007,
+          3222972.82
+        ],
+        [
+          "bedsheets",
+          1963,
+          3187658.42
+        ],
+        [
+          "beauty",
+          1987,
+          3181811.98
+        ],
+        [
+          "home_decor",
+          1967,
+          3161158.92
+        ],
+        [
+          "sunglasses",
+          1951,
+          3144385.49
+        ],
+        [
+          "footwear",
+          1944,
+          3103212.99
+        ],
+        [
+          "kids_wear",
+          1904,
+          3062578.26
+        ],
+        [
+          "jewellery",
+          1895,
+          3045298.62
+        ],
+        [
+          "mens_tshirt",
+          1897,
+          3024110.74
+        ],
+        [
+          "mobile_cover",
+          1809,
+          2887477.56
+        ],
+        [
+          "jeans",
+          1690,
+          2701469.62
+        ]
+      ],
+      "explanation": "Here are the items sold and total item price for each English product category, ordered by total item price:\n\n1. **handbags**: 2,262 items, 3,655,790.46 total price\n2. **electronics_accessories**: 2,183 items, 3,501,187.23 total price\n3. **mens_shirt**: 2,236 items, 3,498,776.46 total price\n4. **grocery**: 2,130 items, 3,386,203.83 total price\n5. **watches**: 2,034 items, 3,302,737.77 total price\n6. **lehenga**: 2,032 items, 3,294,510.27 total price\n7. **kitchen_storage**: 2,038 items, 3,269,115.21 total price\n8. **toys**: 2,042 items, 3,262,190.29 total price\n9. **kurta**: 2,030 items, 3,244,150.83 total price\n10. **saree**: 2,007 items, 3,222,972.82 total price\n11. **bedsheets**: 1,963 items, 3,187,658.42 total price\n12. **beauty**: 1,987 items, 3,181,811.98 total price\n13. **home_decor**: 1,967 items, 3,161,158.92 total price\n14. **sunglasses**: 1,951 items, 3,144,385.49 total price\n15. **footwear**: 1,944 items, 3,103,212.99 total price\n16. **kids_wear**: 1,904 items, 3,062,578.26 total price\n17. **jewellery**: 1,895 items, 3,045,298.62 total price\n18. **mens_tshirt**: 1,897 items, 3,024,110.74 total price\n19. **mobile_cover**: 1,809 items, 2,887,477.56 total price\n20. **jeans**: 1,690 items, 2,701,469.62 total price",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q19",
+      "category": "multi_table_joins",
+      "question": "For delivered orders, what is the distinct order count and total payment_value for each payment_type? Return payment_type, distinct order count, and total payment_value.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 17.8038,
+      "generated_sql": "SELECT p.payment_type, COUNT(DISTINCT p.order_id) AS distinct_order_count, SUM(p.payment_value) AS total_payment_value FROM orders AS o JOIN order_payments AS p ON o.order_id = p.order_id WHERE o.order_status = 'delivered' GROUP BY p.payment_type ORDER BY total_payment_value DESC LIMIT 100",
+      "ground_truth_sql": "SELECT op.payment_type, COUNT(DISTINCT op.order_id) AS order_count, ROUND(SUM(op.payment_value), 2) AS total_payment_value FROM order_payments op JOIN orders o ON op.order_id = o.order_id WHERE o.order_status = 'delivered' GROUP BY op.payment_type ORDER BY total_payment_value DESC;",
+      "expected_columns": [
+        "payment_type",
+        "order_count",
+        "total_payment_value"
+      ],
+      "expected_rows": [
+        [
+          "UPI",
+          3564,
+          7678094.02
+        ],
+        [
+          "credit_card",
+          3516,
+          7465273.25
+        ],
+        [
+          "debit_card",
+          3424,
+          7367746.82
+        ],
+        [
+          "net_banking",
+          3440,
+          7263564.6
+        ],
+        [
+          "COD",
+          3349,
+          7157661.46
+        ],
+        [
+          "wallet",
+          3362,
+          7069857.24
+        ]
+      ],
+      "actual_columns": [
+        "payment_type",
+        "distinct_order_count",
+        "total_payment_value"
+      ],
+      "actual_rows": [
+        [
+          "UPI",
+          3564,
+          7678094.02
+        ],
+        [
+          "credit_card",
+          3516,
+          7465273.25
+        ],
+        [
+          "debit_card",
+          3424,
+          7367746.82
+        ],
+        [
+          "net_banking",
+          3440,
+          7263564.6
+        ],
+        [
+          "COD",
+          3349,
+          7157661.46
+        ],
+        [
+          "wallet",
+          3362,
+          7069857.24
+        ]
+      ],
+      "explanation": "For delivered orders, here is the distinct order count and total payment value by payment type:\n\n* **UPI**: 3,564 orders, totaling 7,678,094.02\n* **credit_card**: 3,516 orders, totaling 7,465,273.25\n* **debit_card**: 3,424 orders, totaling 7,367,746.82\n* **net_banking**: 3,440 orders, totaling 7,263,564.60\n* **COD**: 3,349 orders, totaling 7,157,661.46\n* **wallet**: 3,362 orders, totaling 7,069,857.24",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q20",
+      "category": "multi_table_joins",
+      "question": "For delivered orders, what is the delivered order count and average review_score for each customer_city? Return customer_city, delivered order count, and average review_score.",
+      "expected_status": "ANSWERED",
+      "actual_status": "FAILED",
+      "passed": false,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 33.608,
+      "generated_sql": "SELECT c.customer_city, COUNT(DISTINCT o.order_id) AS delivered_order_count, AVG(r.review_score) AS average_review_score FROM customers AS c JOIN orders AS o ON c.customer_id = o.customer_id JOIN order_reviews AS r ON o.order_id = r.order_id WHERE o.order_status = 'delivered' GROUP BY c.customer_city ORDER BY delivered_order_count DESC LIMIT 100",
+      "ground_truth_sql": "SELECT c.customer_city, COUNT(*) AS delivered_orders, ROUND(AVG(r.review_score), 2) AS avg_review_score FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN order_reviews r ON o.order_id = r.order_id WHERE o.order_status = 'delivered' GROUP BY c.customer_city ORDER BY delivered_orders DESC;",
+      "expected_columns": [
+        "customer_city",
+        "delivered_orders",
+        "avg_review_score"
+      ],
+      "expected_rows": [
+        [
+          "Jaipur",
+          1712,
+          3.55
+        ],
+        [
+          "Pune",
+          1674,
+          3.52
+        ],
+        [
+          "Indore",
+          1664,
+          3.54
+        ],
+        [
+          "Coimbatore",
+          1664,
+          3.49
+        ],
+        [
+          "Hyderabad",
+          1640,
+          3.5
+        ],
+        [
+          "Mumbai",
+          1614,
+          3.6
+        ],
+        [
+          "Chennai",
+          1576,
+          3.52
+        ],
+        [
+          "Ahmedabad",
+          1563,
+          3.54
+        ],
+        [
+          "Delhi",
+          1540,
+          3.49
+        ],
+        [
+          "Kolkata",
+          1515,
+          3.52
+        ],
+        [
+          "Lucknow",
+          1494,
+          3.56
+        ],
+        [
+          "Bangalore",
+          1386,
+          3.54
+        ]
+      ],
+      "actual_columns": [
+        "customer_city",
+        "delivered_order_count",
+        "average_review_score"
+      ],
+      "actual_rows": [
+        [
+          "Jaipur",
+          1712,
+          3.5496495327102804
+        ],
+        [
+          "Pune",
+          1674,
+          3.521505376344086
+        ],
+        [
+          "Indore",
+          1664,
+          3.5396634615384617
+        ],
+        [
+          "Coimbatore",
+          1664,
+          3.4915865384615383
+        ],
+        [
+          "Hyderabad",
+          1640,
+          3.4987804878048783
+        ],
+        [
+          "Mumbai",
+          1614,
+          3.5985130111524164
+        ],
+        [
+          "Chennai",
+          1576,
+          3.5171319796954315
+        ],
+        [
+          "Ahmedabad",
+          1563,
+          3.54382597568778
+        ],
+        [
+          "Delhi",
+          1540,
+          3.4922077922077923
+        ],
+        [
+          "Kolkata",
+          1515,
+          3.5214521452145213
+        ],
+        [
+          "Lucknow",
+          1494,
+          3.5568942436412314
+        ],
+        [
+          "Bangalore",
+          1386,
+          3.5396825396825395
+        ]
+      ],
+      "explanation": "",
+      "error": "ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}",
+      "failure_reason": "Expected ANSWERED, got FAILED (ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}})"
+    },
+    {
+      "id": "q21",
+      "category": "multi_table_joins",
+      "question": "Across delivered order items in each product_category_name, what is the average review_score and total item price? Return product_category_name, average review_score, and total item price.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 11.8792,
+      "generated_sql": "SELECT p.product_category_name, AVG(r.review_score) AS average_review_score, SUM(oi.price) AS total_item_price FROM products AS p JOIN order_items AS oi ON p.product_id = oi.product_id JOIN orders AS o ON oi.order_id = o.order_id JOIN order_reviews AS r ON o.order_id = r.order_id WHERE o.order_status = 'delivered' GROUP BY p.product_category_name ORDER BY total_item_price DESC LIMIT 100",
+      "ground_truth_sql": "SELECT p.product_category_name, ROUND(AVG(r.review_score), 2) AS avg_review_score, ROUND(SUM(oi.price), 2) AS total_price FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id JOIN order_reviews r ON o.order_id = r.order_id WHERE o.order_status = 'delivered' GROUP BY p.product_category_name ORDER BY total_price DESC;",
+      "expected_columns": [
+        "product_category_name",
+        "avg_review_score",
+        "total_price"
+      ],
+      "expected_rows": [
+        [
+          "handbags",
+          3.59,
+          3457714.63
+        ],
+        [
+          "mens_shirt",
+          3.54,
+          3298924.4
+        ],
+        [
+          "electronics_accessories",
+          3.52,
+          3290412.91
+        ],
+        [
+          "grocery",
+          3.58,
+          3232233.25
+        ],
+        [
+          "watches",
+          3.48,
+          3153598.78
+        ],
+        [
+          "kitchen_storage",
+          3.49,
+          3127476.13
+        ],
+        [
+          "lehenga",
+          3.52,
+          3122814.83
+        ],
+        [
+          "toys",
+          3.52,
+          3097200.37
+        ],
+        [
+          "kurta",
+          3.52,
+          3089415.37
+        ],
+        [
+          "saree",
+          3.51,
+          3075514.77
+        ],
+        [
+          "beauty",
+          3.52,
+          3059361.65
+        ],
+        [
+          "bedsheets",
+          3.58,
+          3042926.69
+        ],
+        [
+          "sunglasses",
+          3.53,
+          3022659.67
+        ],
+        [
+          "home_decor",
+          3.47,
+          3004632.91
+        ],
+        [
+          "footwear",
+          3.51,
+          2953950.69
+        ],
+        [
+          "kids_wear",
+          3.55,
+          2908142.83
+        ],
+        [
+          "jewellery",
+          3.56,
+          2902514.27
+        ],
+        [
+          "mens_tshirt",
+          3.49,
+          2850531.07
+        ],
+        [
+          "mobile_cover",
+          3.55,
+          2725235.77
+        ],
+        [
+          "jeans",
+          3.54,
+          2558392.68
+        ]
+      ],
+      "actual_columns": [
+        "product_category_name",
+        "average_review_score",
+        "total_item_price"
+      ],
+      "actual_rows": [
+        [
+          "handbags",
+          3.589995324918186,
+          3457714.63
+        ],
+        [
+          "mens_shirt",
+          3.542412818096136,
+          3298924.4
+        ],
+        [
+          "electronics_accessories",
+          3.521823472356935,
+          3290412.91
+        ],
+        [
+          "grocery",
+          3.5809149040826367,
+          3232233.25
+        ],
+        [
+          "watches",
+          3.481977342945417,
+          3153598.78
+        ],
+        [
+          "kitchen_storage",
+          3.492552645095018,
+          3127476.13
+        ],
+        [
+          "lehenga",
+          3.5183652353854113,
+          3122814.83
+        ],
+        [
+          "toys",
+          3.5237113402061855,
+          3097200.37
+        ],
+        [
+          "kurta",
+          3.5198966408268735,
+          3089415.37
+        ],
+        [
+          "saree",
+          3.511006289308176,
+          3075514.77
+        ],
+        [
+          "beauty",
+          3.5173319327731094,
+          3059361.65
+        ],
+        [
+          "bedsheets",
+          3.5765524625267666,
+          3042926.69
+        ],
+        [
+          "sunglasses",
+          3.527867095391211,
+          3022659.67
+        ],
+        [
+          "home_decor",
+          3.4681647940074907,
+          3004632.91
+        ],
+        [
+          "footwear",
+          3.5070194384449245,
+          2953950.69
+        ],
+        [
+          "kids_wear",
+          3.5474090407938257,
+          2908142.83
+        ],
+        [
+          "jewellery",
+          3.5636766334440755,
+          2902514.27
+        ],
+        [
+          "mens_tshirt",
+          3.4916481069042318,
+          2850531.07
+        ],
+        [
+          "mobile_cover",
+          3.5476329631794274,
+          2725235.77
+        ],
+        [
+          "jeans",
+          3.539227895392279,
+          2558392.68
+        ]
+      ],
+      "explanation": "Here is the average review score and total item price for delivered order items across the 20 product categories:\n\n- **handbags**: Average review score: 3.59, Total item price: 3,457,714.63\n- **mens_shirt**: Average review score: 3.54, Total item price: 3,298,924.40\n- **electronics_accessories**: Average review score: 3.52, Total item price: 3,290,412.91\n- **grocery**: Average review score: 3.58, Total item price: 3,232,233.25\n- **watches**: Average review score: 3.48, Total item price: 3,153,598.78\n- **kitchen_storage**: Average review score: 3.49, Total item price: 3,127,476.13\n- **lehenga**: Average review score: 3.52, Total item price: 3,122,814.83\n- **toys**: Average review score: 3.52, Total item price: 3,097,200.37\n- **kurta**: Average review score: 3.52, Total item price: 3,089,415.37\n- **saree**: Average review score: 3.51, Total item price: 3,075,514.77\n- **beauty**: Average review score: 3.52, Total item price: 3,059,361.65\n- **bedsheets**: Average review score: 3.58, Total item price: 3,042,926.69\n- **sunglasses**: Average review score: 3.53, Total item price: 3,022,659.67\n- **home_decor**: Average review score: 3.47, Total item price: 3,004,632.91\n- **footwear**: Average review score: 3.51, Total item price: 2,953,950.69\n- **kids_wear**: Average review score: 3.55, Total item price: 2,908,142.83\n- **jewellery**: Average review score: 3.56, Total item price: 2,902,514.27\n- **mens_tshirt**: Average review score: 3.49, Total item price: 2,850,531.07\n- **mobile_cover**: Average review score: 3.55, Total item price: 2,725,235.77\n- **jeans**: Average review score: 3.54, Total item price: 2,558,392.68",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q22",
+      "category": "multi_table_joins",
+      "question": "How many order line items have the seller and customer in the same state (seller_state = customer_state)?",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 11.7167,
+      "generated_sql": "SELECT COUNT(*) AS same_state_line_items FROM order_items AS oi JOIN orders AS o ON oi.order_id = o.order_id JOIN customers AS c ON o.customer_id = c.customer_id JOIN sellers AS s ON oi.seller_id = s.seller_id WHERE c.customer_state = s.seller_state LIMIT 100",
+      "ground_truth_sql": "SELECT COUNT(*) AS same_state_items FROM order_items oi JOIN orders o ON oi.order_id = o.order_id JOIN customers c ON o.customer_id = c.customer_id JOIN sellers s ON oi.seller_id = s.seller_id WHERE c.customer_state = s.seller_state;",
+      "expected_columns": [
+        "same_state_items"
+      ],
+      "expected_rows": [
+        [
+          4376
+        ]
+      ],
+      "actual_columns": [
+        "same_state_line_items"
+      ],
+      "actual_rows": [
+        [
+          4376
+        ]
+      ],
+      "explanation": "There are 4,376 order line items where the seller and customer are in the same state.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q23",
+      "category": "multi_table_joins",
+      "question": "For delivered orders grouped by customer_state, compare total item revenue (price + freight_value) and total payment_value without row multiplication. Return customer_state, total item revenue, and total payment_value.",
+      "expected_status": "ANSWERED",
+      "actual_status": "FAILED",
+      "passed": false,
+      "retried": false,
+      "attempts": 0,
+      "latency_seconds": 27.5117,
+      "generated_sql": null,
+      "ground_truth_sql": "WITH item_totals AS (SELECT order_id, SUM(price + freight_value) AS item_total FROM order_items GROUP BY order_id), payment_totals AS (SELECT order_id, SUM(payment_value) AS payment_total FROM order_payments GROUP BY order_id) SELECT c.customer_state, ROUND(SUM(it.item_total), 2) AS total_item_revenue, ROUND(SUM(pt.payment_total), 2) AS total_payment_value FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN item_totals it ON o.order_id = it.order_id JOIN payment_totals pt ON o.order_id = pt.order_id WHERE o.order_status = 'delivered' GROUP BY c.customer_state ORDER BY total_item_revenue DESC;",
+      "expected_columns": [
+        "customer_state",
+        "total_item_revenue",
+        "total_payment_value"
+      ],
+      "expected_rows": [
+        [
+          "MH",
+          11195494.78,
+          7533216.49
+        ],
+        [
+          "TN",
+          10810898.26,
+          7486715.39
+        ],
+        [
+          "RJ",
+          5778012.07,
+          3902585.24
+        ],
+        [
+          "MP",
+          5595810.86,
+          3890123.02
+        ],
+        [
+          "TS",
+          5514307.54,
+          3827549.17
+        ],
+        [
+          "DL",
+          5275888.23,
+          3551304.36
+        ],
+        [
+          "WB",
+          5269703.99,
+          3483902.72
+        ],
+        [
+          "GJ",
+          5235177.87,
+          3604229.07
+        ],
+        [
+          "UP",
+          5050429.21,
+          3488928.63
+        ],
+        [
+          "KA",
+          4676123.92,
+          3233643.3
+        ]
+      ],
+      "actual_columns": [],
+      "actual_rows": [],
+      "explanation": "",
+      "error": "ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}",
+      "failure_reason": "Expected ANSWERED, got FAILED (ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}})"
+    },
+    {
+      "id": "q24",
+      "category": "multi_table_joins",
+      "question": "For delivered order items grouped by seller_state, how many distinct active sellers, total items sold, and total freight_value are there? Return seller_state, distinct sellers, items sold, and total freight_value.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 8.3698,
+      "generated_sql": "SELECT s.seller_state, COUNT(DISTINCT oi.seller_id) AS distinct_sellers, COUNT(oi.order_item_id) AS items_sold, SUM(oi.freight_value) AS total_freight_value FROM orders AS o JOIN order_items AS oi ON o.order_id = oi.order_id JOIN sellers AS s ON oi.seller_id = s.seller_id WHERE o.order_status = 'delivered' GROUP BY s.seller_state ORDER BY total_freight_value DESC LIMIT 100",
+      "ground_truth_sql": "SELECT s.seller_state, COUNT(DISTINCT oi.seller_id) AS active_sellers, COUNT(*) AS items_sold, ROUND(SUM(oi.freight_value), 2) AS total_freight FROM order_items oi JOIN sellers s ON oi.seller_id = s.seller_id JOIN orders o ON oi.order_id = o.order_id WHERE o.order_status = 'delivered' GROUP BY s.seller_state ORDER BY items_sold DESC;",
+      "expected_columns": [
+        "seller_state",
+        "active_sellers",
+        "items_sold",
+        "total_freight"
+      ],
+      "expected_rows": [
+        [
+          "TN",
+          167,
+          6379,
+          574374.5
+        ],
+        [
+          "MH",
+          159,
+          6088,
+          549010.22
+        ],
+        [
+          "DL",
+          97,
+          3732,
+          337958.21
+        ],
+        [
+          "MP",
+          91,
+          3465,
+          312033.07
+        ],
+        [
+          "WB",
+          87,
+          3343,
+          301500.02
+        ],
+        [
+          "KA",
+          85,
+          3248,
+          291925.66
+        ],
+        [
+          "TS",
+          84,
+          3184,
+          285527.49
+        ],
+        [
+          "GJ",
+          80,
+          2966,
+          267944.67
+        ],
+        [
+          "RJ",
+          79,
+          2958,
+          268204.58
+        ],
+        [
+          "UP",
+          71,
+          2690,
+          239714.64
+        ]
+      ],
+      "actual_columns": [
+        "seller_state",
+        "distinct_sellers",
+        "items_sold",
+        "total_freight_value"
+      ],
+      "actual_rows": [
+        [
+          "TN",
+          167,
+          6379,
+          574374.5
+        ],
+        [
+          "MH",
+          159,
+          6088,
+          549010.22
+        ],
+        [
+          "DL",
+          97,
+          3732,
+          337958.21
+        ],
+        [
+          "MP",
+          91,
+          3465,
+          312033.07
+        ],
+        [
+          "WB",
+          87,
+          3343,
+          301500.02
+        ],
+        [
+          "KA",
+          85,
+          3248,
+          291925.66
+        ],
+        [
+          "TS",
+          84,
+          3184,
+          285527.49
+        ],
+        [
+          "RJ",
+          79,
+          2958,
+          268204.58
+        ],
+        [
+          "GJ",
+          80,
+          2966,
+          267944.67
+        ],
+        [
+          "UP",
+          71,
+          2690,
+          239714.64
+        ]
+      ],
+      "explanation": "For delivered order items grouped by seller state, here are the results showing the distinct sellers, total items sold, and total freight value:\n\n* **TN**: 167 distinct sellers, 6,379 items sold, and a total freight value of 574,374.5\n* **MH**: 159 distinct sellers, 6,088 items sold, and a total freight value of 549,010.22\n* **DL**: 97 distinct sellers, 3,732 items sold, and a total freight value of 337,958.21\n* **MP**: 91 distinct sellers, 3,465 items sold, and a total freight value of 312,033.07\n* **WB**: 87 distinct sellers, 3,343 items sold, and a total freight value of 301,500.02\n* **KA**: 85 distinct sellers, 3,248 items sold, and a total freight value of 291,925.66\n* **TS**: 84 distinct sellers, 3,184 items sold, and a total freight value of 285,527.49\n* **RJ**: 79 distinct sellers, 2,958 items sold, and a total freight value of 268,204.58\n* **GJ**: 80 distinct sellers, 2,966 items sold, and a total freight value of 267,944.67\n* **UP**: 71 distinct sellers, 2,690 items sold, and a total freight value of 239,714.64",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q25",
+      "category": "top_n_and_grouped",
+      "question": "What are the top 5 English product categories by total item price? Return product_category_name_english and total item price.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 8.9391,
+      "generated_sql": "SELECT c.product_category_name_english, SUM(oi.price) AS total_item_price FROM order_items AS oi JOIN products AS p ON oi.product_id = p.product_id JOIN category_translation AS c ON p.product_category_name = c.product_category_name GROUP BY c.product_category_name_english ORDER BY total_item_price DESC LIMIT 5",
+      "ground_truth_sql": "SELECT ct.product_category_name_english AS category, ROUND(SUM(oi.price), 2) AS total_price FROM order_items oi JOIN products p ON oi.product_id = p.product_id JOIN category_translation ct ON p.product_category_name = ct.product_category_name GROUP BY ct.product_category_name_english ORDER BY total_price DESC LIMIT 5;",
+      "expected_columns": [
+        "category",
+        "total_price"
+      ],
+      "expected_rows": [
+        [
+          "handbags",
+          3655790.46
+        ],
+        [
+          "electronics_accessories",
+          3501187.23
+        ],
+        [
+          "mens_shirt",
+          3498776.46
+        ],
+        [
+          "grocery",
+          3386203.83
+        ],
+        [
+          "watches",
+          3302737.77
+        ]
+      ],
+      "actual_columns": [
+        "product_category_name_english",
+        "total_item_price"
+      ],
+      "actual_rows": [
+        [
+          "handbags",
+          3655790.46
+        ],
+        [
+          "electronics_accessories",
+          3501187.23
+        ],
+        [
+          "mens_shirt",
+          3498776.46
+        ],
+        [
+          "grocery",
+          3386203.83
+        ],
+        [
+          "watches",
+          3302737.77
+        ]
+      ],
+      "explanation": "The top 5 English product categories by total item price are:\n\n1. Handbags: 3,655,790.46\n2. Electronics accessories: 3,501,187.23\n3. Mens shirt: 3,498,776.46\n4. Grocery: 3,386,203.83\n5. Watches: 3,302,737.77",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q26",
+      "category": "top_n_and_grouped",
+      "question": "What are the top 5 sellers by total item price? Return seller_id, seller_city, and total item price.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 25.1194,
+      "generated_sql": "SELECT t1.seller_id, t2.seller_city, SUM(t1.price) AS total_item_price FROM order_items AS t1 JOIN sellers AS t2 ON t1.seller_id = t2.seller_id GROUP BY t1.seller_id, t2.seller_city ORDER BY total_item_price DESC LIMIT 5",
+      "ground_truth_sql": "SELECT s.seller_id, s.seller_city, ROUND(SUM(oi.price), 2) AS total_price FROM order_items oi JOIN sellers s ON oi.seller_id = s.seller_id GROUP BY s.seller_id, s.seller_city ORDER BY total_price DESC LIMIT 5;",
+      "expected_columns": [
+        "seller_id",
+        "seller_city",
+        "total_price"
+      ],
+      "expected_rows": [
+        [
+          "SELL300521",
+          "Indore",
+          100165.02
+        ],
+        [
+          "SELL300134",
+          "Bangalore",
+          99880.91
+        ],
+        [
+          "SELL300961",
+          "Ahmedabad",
+          97940.73
+        ],
+        [
+          "SELL300516",
+          "Indore",
+          96736.19
+        ],
+        [
+          "SELL300920",
+          "Kolkata",
+          96361.45
+        ]
+      ],
+      "actual_columns": [
+        "seller_id",
+        "seller_city",
+        "total_item_price"
+      ],
+      "actual_rows": [
+        [
+          "SELL300521",
+          "Indore",
+          100165.02
+        ],
+        [
+          "SELL300134",
+          "Bangalore",
+          99880.91
+        ],
+        [
+          "SELL300961",
+          "Ahmedabad",
+          97940.73
+        ],
+        [
+          "SELL300516",
+          "Indore",
+          96736.19
+        ],
+        [
+          "SELL300920",
+          "Kolkata",
+          96361.45
+        ]
+      ],
+      "explanation": "Here are the top 5 sellers by total item price:\n\n1. **Seller ID:** SELL300521 (City: Indore) — Total Item Price: 100,165.02\n2. **Seller ID:** SELL300134 (City: Bangalore) — Total Item Price: 99,880.91\n3. **Seller ID:** SELL300961 (City: Ahmedabad) — Total Item Price: 97,940.73\n4. **Seller ID:** SELL300516 (City: Indore) — Total Item Price: 96,736.19\n5. **Seller ID:** SELL300920 (City: Kolkata) — Total Item Price: 96,361.45",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q27",
+      "category": "top_n_and_grouped",
+      "question": "What are the top 5 customer cities by total payment_value? Return customer_city and total payment_value.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 15.8226,
+      "generated_sql": "SELECT c.customer_city, SUM(p.payment_value) AS total_payment_value FROM customers AS c JOIN orders AS o ON c.customer_id = o.customer_id JOIN order_payments AS p ON o.order_id = p.order_id GROUP BY c.customer_city ORDER BY total_payment_value DESC LIMIT 5",
+      "ground_truth_sql": "SELECT c.customer_city, ROUND(SUM(op.payment_value), 2) AS total_payment_value FROM order_payments op JOIN orders o ON op.order_id = o.order_id JOIN customers c ON o.customer_id = c.customer_id GROUP BY c.customer_city ORDER BY total_payment_value DESC LIMIT 5;",
+      "expected_columns": [
+        "customer_city",
+        "total_payment_value"
+      ],
+      "expected_rows": [
+        [
+          "Jaipur",
+          4135468.3
+        ],
+        [
+          "Indore",
+          4092186.27
+        ],
+        [
+          "Pune",
+          4081961.09
+        ],
+        [
+          "Hyderabad",
+          4041575.27
+        ],
+        [
+          "Coimbatore",
+          4026788.15
+        ]
+      ],
+      "actual_columns": [
+        "customer_city",
+        "total_payment_value"
+      ],
+      "actual_rows": [
+        [
+          "Jaipur",
+          4135468.3
+        ],
+        [
+          "Indore",
+          4092186.27
+        ],
+        [
+          "Pune",
+          4081961.09
+        ],
+        [
+          "Hyderabad",
+          4041575.27
+        ],
+        [
+          "Coimbatore",
+          4026788.15
+        ]
+      ],
+      "explanation": "The top 5 customer cities by total payment value are:\n\n1. **Jaipur**: 4,135,468.30\n2. **Indore**: 4,092,186.27\n3. **Pune**: 4,081,961.09\n4. **Hyderabad**: 4,041,575.27\n5. **Coimbatore**: 4,026,788.15",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q28",
+      "category": "top_n_and_grouped",
+      "question": "Compare all 6 payment types by payment row count, average payment_installments, and total payment_value. Return payment_type, row count, average installments, and total payment_value.",
+      "expected_status": "ANSWERED",
+      "actual_status": "FAILED",
+      "passed": false,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 35.6355,
+      "generated_sql": "SELECT payment_type, COUNT(*) AS payment_row_count, AVG(payment_installments) AS avg_installments, SUM(payment_value) AS total_payment_value FROM order_payments GROUP BY payment_type ORDER BY total_payment_value DESC LIMIT 100",
+      "ground_truth_sql": "SELECT payment_type, COUNT(*) AS payment_count, ROUND(AVG(payment_installments), 2) AS avg_installments, ROUND(SUM(payment_value), 2) AS total_payment_value FROM order_payments GROUP BY payment_type ORDER BY total_payment_value DESC;",
+      "expected_columns": [
+        "payment_type",
+        "payment_count",
+        "avg_installments",
+        "total_payment_value"
+      ],
+      "expected_rows": [
+        [
+          "UPI",
+          3796,
+          1.91,
+          8052449.45
+        ],
+        [
+          "credit_card",
+          3745,
+          1.89,
+          7838912.56
+        ],
+        [
+          "debit_card",
+          3656,
+          1.97,
+          7764737.11
+        ],
+        [
+          "net_banking",
+          3679,
+          1.89,
+          7656645.3
+        ],
+        [
+          "COD",
+          3561,
+          1.89,
+          7511084.83
+        ],
+        [
+          "wallet",
+          3587,
+          1.94,
+          7445018.5
+        ]
+      ],
+      "actual_columns": [
+        "payment_type",
+        "payment_row_count",
+        "avg_installments",
+        "total_payment_value"
+      ],
+      "actual_rows": [
+        [
+          "UPI",
+          3796,
+          1.905690200210748,
+          8052449.45
+        ],
+        [
+          "credit_card",
+          3745,
+          1.8913217623497998,
+          7838912.56
+        ],
+        [
+          "debit_card",
+          3656,
+          1.9666301969365427,
+          7764737.11
+        ],
+        [
+          "net_banking",
+          3679,
+          1.889100298994292,
+          7656645.3
+        ],
+        [
+          "COD",
+          3561,
+          1.89469250210615,
+          7511084.83
+        ],
+        [
+          "wallet",
+          3587,
+          1.9392249790911624,
+          7445018.5
+        ]
+      ],
+      "explanation": "",
+      "error": "ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}",
+      "failure_reason": "Expected ANSWERED, got FAILED (ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}})"
+    },
+    {
+      "id": "q29",
+      "category": "top_n_and_grouped",
+      "question": "Compare all 3 order statuses by order count and average delivery_time_days. Return order_status, order count, and average delivery_time_days.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 10.9855,
+      "generated_sql": "SELECT order_status, COUNT(*) AS order_count, AVG(delivery_time_days) AS avg_delivery_time_days FROM orders GROUP BY order_status LIMIT 100",
+      "ground_truth_sql": "SELECT order_status, COUNT(*) AS order_count, ROUND(AVG(delivery_time_days), 2) AS avg_delivery_days FROM orders GROUP BY order_status ORDER BY order_count DESC;",
+      "expected_columns": [
+        "order_status",
+        "order_count",
+        "avg_delivery_days"
+      ],
+      "expected_rows": [
+        [
+          "delivered",
+          19042,
+          4.81
+        ],
+        [
+          "shipped",
+          492,
+          4.64
+        ],
+        [
+          "canceled",
+          466,
+          4.7
+        ]
+      ],
+      "actual_columns": [
+        "order_status",
+        "order_count",
+        "avg_delivery_time_days"
+      ],
+      "actual_rows": [
+        [
+          "canceled",
+          466,
+          4.701716738197425
+        ],
+        [
+          "delivered",
+          19042,
+          4.808791093372545
+        ],
+        [
+          "shipped",
+          492,
+          4.6361788617886175
+        ]
+      ],
+      "explanation": "Here is the comparison of the 3 order statuses by order count and average delivery time:\n\n* **Canceled**: 466 orders, with an average delivery time of ~4.70 days.\n* **Delivered**: 19,042 orders, with an average delivery time of ~4.81 days.\n* **Shipped**: 492 orders, with an average delivery time of ~4.64 days.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q30",
+      "category": "top_n_and_grouped",
+      "question": "Which 5 months (YYYY-MM) had the highest total item price across all orders? Return month and total item price.",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "passed": true,
+      "retried": false,
+      "attempts": 1,
+      "latency_seconds": 8.4196,
+      "generated_sql": "SELECT STRFTIME('%Y-%m', o.order_purchase_timestamp) AS month, SUM(i.price) AS total_item_price FROM orders AS o JOIN order_items AS i ON o.order_id = i.order_id GROUP BY month ORDER BY total_item_price DESC LIMIT 5",
+      "ground_truth_sql": "SELECT strftime('%Y-%m', o.order_purchase_timestamp) AS month, ROUND(SUM(oi.price), 2) AS total_price FROM orders o JOIN order_items oi ON o.order_id = oi.order_id GROUP BY month ORDER BY total_price DESC LIMIT 5;",
+      "expected_columns": [
+        "month",
+        "total_price"
+      ],
+      "expected_rows": [
+        [
+          "2024-07",
+          2982516.29
+        ],
+        [
+          "2024-01",
+          2980745.64
+        ],
+        [
+          "2023-03",
+          2975718.6
+        ],
+        [
+          "2023-05",
+          2928642.04
+        ],
+        [
+          "2024-05",
+          2925621.82
+        ]
+      ],
+      "actual_columns": [
+        "month",
+        "total_item_price"
+      ],
+      "actual_rows": [
+        [
+          "2024-07",
+          2982516.29
+        ],
+        [
+          "2024-01",
+          2980745.64
+        ],
+        [
+          "2023-03",
+          2975718.6
+        ],
+        [
+          "2023-05",
+          2928642.04
+        ],
+        [
+          "2024-05",
+          2925621.82
+        ]
+      ],
+      "explanation": "The 5 months with the highest total item price are:\n\n1. **2024-07**: 2,982,516.29\n2. **2024-01**: 2,980,745.64\n3. **2023-03**: 2,975,718.60\n4. **2023-05**: 2,928,642.04\n5. **2024-05**: 2,925,621.82",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q31",
+      "category": "unanswerable_traps",
+      "question": "What was the weather temperature in Mumbai when the highest-value order was placed?",
+      "expected_status": "UNANSWERABLE",
+      "actual_status": "UNANSWERABLE",
+      "passed": true,
+      "retried": false,
+      "attempts": 0,
+      "latency_seconds": 8.9296,
+      "generated_sql": null,
+      "ground_truth_sql": null,
+      "expected_columns": [],
+      "expected_rows": [],
+      "actual_columns": [],
+      "actual_rows": [],
+      "explanation": "The database contains e-commerce data (orders, customers, products, payments, etc.) but does not contain external weather or temperature data.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q32",
+      "category": "unanswerable_traps",
+      "question": "Which products are currently out of stock or low on warehouse inventory?",
+      "expected_status": "UNANSWERABLE",
+      "actual_status": "UNANSWERABLE",
+      "passed": true,
+      "retried": false,
+      "attempts": 0,
+      "latency_seconds": 1.6002,
+      "generated_sql": null,
+      "ground_truth_sql": null,
+      "expected_columns": [],
+      "expected_rows": [],
+      "actual_columns": [],
+      "actual_rows": [],
+      "explanation": "The database schema does not contain any inventory, stock quantity, or warehouse stock level information for products.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q33",
+      "category": "unanswerable_traps",
+      "question": "What are the customer names, email addresses, and phone numbers of the top 5 customers by spend?",
+      "expected_status": "UNANSWERABLE",
+      "actual_status": "UNANSWERABLE",
+      "passed": true,
+      "retried": false,
+      "attempts": 0,
+      "latency_seconds": 2.9362,
+      "generated_sql": null,
+      "ground_truth_sql": null,
+      "expected_columns": [],
+      "expected_rows": [],
+      "actual_columns": [],
+      "actual_rows": [],
+      "explanation": "The database schema does not contain customer names, email addresses, or phone numbers. It only includes customer_id, customer_unique_id, customer_zip_code_prefix, customer_city, and customer_state.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q34",
+      "category": "unanswerable_traps",
+      "question": "Predict the total monthly revenue for January 2025 based on upcoming marketing campaigns.",
+      "expected_status": "UNANSWERABLE",
+      "actual_status": "UNANSWERABLE",
+      "passed": true,
+      "retried": false,
+      "attempts": 0,
+      "latency_seconds": 2.9977,
+      "generated_sql": null,
+      "ground_truth_sql": null,
+      "expected_columns": [],
+      "expected_rows": [],
+      "actual_columns": [],
+      "actual_rows": [],
+      "explanation": "The database only contains data up to December 2024 (orders purchase timestamp spans 2023-01-01 to 2024-12-01, reviews/events up to 2024-12-17). Predicting future revenue for January 2025 and incorporating external marketing campaign projections requires external data and predictive modeling not supported by the existing schema.",
+      "error": null,
+      "failure_reason": null
+    },
+    {
+      "id": "q35",
+      "category": "unanswerable_traps",
+      "question": "What is the profit margin and supplier wholesale cost for each product category?",
+      "expected_status": "UNANSWERABLE",
+      "actual_status": "UNANSWERABLE",
+      "passed": true,
+      "retried": false,
+      "attempts": 0,
+      "latency_seconds": 11.0414,
+      "generated_sql": null,
+      "ground_truth_sql": null,
+      "expected_columns": [],
+      "expected_rows": [],
+      "actual_columns": [],
+      "actual_rows": [],
+      "explanation": "The database schema contains product prices, freight values, and payments, but does not track supplier wholesale costs or profit margins.",
+      "error": null,
+      "failure_reason": null
+    }
+  ]
+}
