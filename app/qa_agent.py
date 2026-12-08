@@ -1,0 +1,432 @@
+"""Gemini-powered natural-language to SQLite Data Question Answerer."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sqlite3
+import sys
+from pathlib import Path
+from typing import Any, Literal, Optional
+
+from dotenv import load_dotenv
+from google import genai
+from google.genai import errors as genai_errors
+from google.genai import types as genai_types
+from pydantic import BaseModel, Field
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
+
+from app.db import DEFAULT_DB_PATH, run_readonly_query
+from app.schema import get_schema_context
+from app.sql_guard import UnsafeSQLError, sanitize_sql
+
+DEFAULT_MODEL = "gemini-3.5-flash"
+_TRANSIENT_STATUS_CODES = frozenset({429, 503})
+_CODE_FENCE_RE = re.compile(r"^```(?:sql)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
+
+QAStatus = Literal["ANSWERED", "UNANSWERABLE", "FAILED"]
+
+
+class SQLPlan(BaseModel):
+    """Structured SQL planning response returned by Gemini."""
+
+    can_answer: bool = Field(
+        description="True if the question can be answered from the schema, else False."
+    )
+    reason: str = Field(
+        description="Brief rationale for the query plan or why the question cannot be answered."
+    )
+    sql: Optional[str] = Field(
+        default=None,
+        description="Single read-only SQLite SELECT/CTE query when can_answer is True.",
+    )
+
+
+class QAResult(BaseModel):
+    """Final structured result returned by the Data Question Answerer."""
+
+    question: str
+    status: QAStatus
+    sql: Optional[str] = None
+    columns: list[str] = Field(default_factory=list)
+    rows: list[list[Any]] = Field(default_factory=list)
+    truncated: bool = False
+    attempts: int = 0
+    explanation: str = ""
+    error: Optional[str] = None
+
+
+def _is_transient_gemini_error(exc: BaseException) -> bool:
+    """Return True for HTTP 429 or 503 transient errors from Gemini."""
+    if isinstance(exc, genai_errors.APIError):
+        return getattr(exc, "code", None) in _TRANSIENT_STATUS_CODES
+    status = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    return status in _TRANSIENT_STATUS_CODES
+
+
+@retry(
+    retry=retry_if_exception(_is_transient_gemini_error),
+    wait=wait_exponential(multiplier=1, min=1, max=16),
+    stop=stop_after_attempt(4),
+    reraise=True,
+)
+def _generate_content_with_retry(
+    client: Any,
+    *,
+    model: str,
+    contents: str,
+    config: genai_types.GenerateContentConfig,
+) -> Any:
+    """Call Gemini generate_content with exponential backoff on 429/503 errors."""
+    return client.models.generate_content(
+        model=model,
+        contents=contents,
+        config=config,
+    )
+
+
+def _create_client() -> genai.Client:
+    """Load .env and create a google-genai Client using GEMINI_API_KEY."""
+    load_dotenv()
+    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if not api_key:
+        raise RuntimeError(
+            "GEMINI_API_KEY is not set. Add it to your environment or .env file."
+        )
+    return genai.Client(api_key=api_key)
+
+
+def _parse_sql_plan(response: Any) -> SQLPlan:
+    """Extract and validate a SQLPlan from a Gemini structured response."""
+    parsed = getattr(response, "parsed", None)
+    if isinstance(parsed, SQLPlan):
+        return parsed
+    if isinstance(parsed, dict):
+        return SQLPlan.model_validate(parsed)
+
+    text = (getattr(response, "text", None) or "").strip()
+    if not text:
+        raise ValueError("Gemini returned an empty response while planning SQL.")
+    return SQLPlan.model_validate_json(text)
+
+
+def _strip_sql_fences(sql: Optional[str]) -> str:
+    """Remove optional markdown code fences around generated SQL."""
+    if not sql:
+        return ""
+    stripped = sql.strip()
+    match = _CODE_FENCE_RE.match(stripped)
+    return match.group(1).strip() if match else stripped
+
+
+def _request_sql_plan(
+    client: Any,
+    *,
+    model: str,
+    schema_context: str,
+    question: str,
+    max_rows: int,
+    failed_sql: Optional[str] = None,
+    error_message: Optional[str] = None,
+) -> SQLPlan:
+    """Ask Gemini to generate (or self-correct) a SQLite query plan."""
+    system_instruction = (
+        "You are a precise SQLite data analyst for an Indian e-commerce database.\n"
+        "Use ONLY the tables, columns, join keys, and values documented below.\n"
+        f"Write a single read-only SQLite SELECT (or WITH ... SELECT) query with at most {max_rows} rows.\n"
+        "If the user's question cannot be answered using the provided database schema "
+        "(e.g., asks for missing concepts, external live data, predictions, or non-existent fields), "
+        "set can_answer=false, explain clearly in reason, and set sql=null.\n\n"
+        f"{schema_context}"
+    )
+
+    if failed_sql is None and error_message is None:
+        prompt = f"Question: {question}"
+    else:
+        prompt = (
+            f"Question: {question}\n\n"
+            f"Your previous SQL attempt failed validation or execution.\n"
+            f"Failed SQL:\n{failed_sql}\n\n"
+            f"Exact Error:\n{error_message}\n\n"
+            "Fix the SQLite query so it is valid, read-only, uses exact table/column names, "
+            "and accurately answers the question. If it truly cannot be answered from the schema, "
+            "set can_answer=false and explain why."
+        )
+
+    config = genai_types.GenerateContentConfig(
+        system_instruction=system_instruction,
+        temperature=0.0,
+        response_mime_type="application/json",
+        response_schema=SQLPlan,
+    )
+    response = _generate_content_with_retry(
+        client,
+        model=model,
+        contents=prompt,
+        config=config,
+    )
+    return _parse_sql_plan(response)
+
+
+def _generate_explanation(
+    client: Any,
+    *,
+    model: str,
+    question: str,
+    sql: str,
+    columns: list[str],
+    rows: list[list[Any]],
+    truncated: bool,
+) -> str:
+    """Ask Gemini for a concise answer grounded strictly in the query output."""
+    payload = {
+        "question": question,
+        "executed_sql": sql,
+        "columns": columns,
+        "row_count": len(rows),
+        "truncated": truncated,
+        "rows": rows,
+    }
+    system_instruction = (
+        "You are a concise data analyst summarizing SQLite query results for a user.\n"
+        "Rules:\n"
+        "1. Base every number, category, city, and claim STRICTLY on the provided JSON rows.\n"
+        "2. Never invent, estimate, or extrapolate missing values.\n"
+        "3. If rows is empty, clearly say that no matching records were found.\n"
+        "4. If truncated is true, explicitly note that results were capped at the returned rows.\n"
+        "5. Keep the response concise and in plain English."
+    )
+    config = genai_types.GenerateContentConfig(
+        system_instruction=system_instruction,
+        temperature=0.1,
+    )
+    response = _generate_content_with_retry(
+        client,
+        model=model,
+        contents=f"Query result payload:\n{json.dumps(payload, ensure_ascii=False)}",
+        config=config,
+    )
+    return (getattr(response, "text", None) or "").strip()
+
+
+def answer_question(
+    question: str,
+    max_rows: int = 100,
+    max_retries: int = 2,
+    model: Optional[str] = None,
+    db_path: Path | str | None = None,
+    client: Any | None = None,
+) -> QAResult:
+    """Answer a natural-language question over the e-commerce SQLite database."""
+    if not isinstance(question, str) or not question.strip():
+        return QAResult(
+            question=question if isinstance(question, str) else "",
+            status="FAILED",
+            error="Question must be a non-empty string.",
+        )
+    if isinstance(max_rows, bool) or not isinstance(max_rows, int) or max_rows <= 0:
+        raise ValueError("max_rows must be a positive integer.")
+    if isinstance(max_retries, bool) or not isinstance(max_retries, int) or max_retries < 0:
+        raise ValueError("max_retries must be a non-negative integer.")
+
+    if model is None:
+        load_dotenv()
+    resolved_model = model or os.getenv("GEMINI_MODEL") or DEFAULT_MODEL
+    target_db = db_path if db_path is not None else DEFAULT_DB_PATH
+    schema_context = get_schema_context()
+
+    try:
+        active_client = client if client is not None else _create_client()
+        plan = _request_sql_plan(
+            active_client,
+            model=resolved_model,
+            schema_context=schema_context,
+            question=question.strip(),
+            max_rows=max_rows,
+        )
+    except Exception as exc:
+        return QAResult(
+            question=question,
+            status="FAILED",
+            error=f"{type(exc).__name__}: {exc}",
+        )
+
+    if not plan.can_answer:
+        return QAResult(
+            question=question,
+            status="UNANSWERABLE",
+            attempts=0,
+            explanation=plan.reason,
+        )
+
+    candidate_sql = _strip_sql_fences(plan.sql)
+    last_error: Optional[str] = None
+    last_sql: Optional[str] = candidate_sql or None
+    total_allowed_attempts = 1 + max_retries
+
+    for attempt in range(1, total_allowed_attempts + 1):
+        try:
+            sanitized_sql = sanitize_sql(candidate_sql, max_rows=max_rows)
+            last_sql = sanitized_sql
+            query_res = run_readonly_query(
+                sanitized_sql,
+                max_rows=max_rows,
+                db_path=target_db,
+            )
+        except (UnsafeSQLError, sqlite3.Error, ValueError, FileNotFoundError) as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            last_sql = candidate_sql or last_sql
+
+            if attempt >= total_allowed_attempts:
+                return QAResult(
+                    question=question,
+                    status="FAILED",
+                    sql=last_sql,
+                    attempts=attempt,
+                    error=last_error,
+                )
+
+            try:
+                retry_plan = _request_sql_plan(
+                    active_client,
+                    model=resolved_model,
+                    schema_context=schema_context,
+                    question=question.strip(),
+                    max_rows=max_rows,
+                    failed_sql=last_sql or "",
+                    error_message=last_error,
+                )
+            except Exception as llm_exc:
+                return QAResult(
+                    question=question,
+                    status="FAILED",
+                    sql=last_sql,
+                    attempts=attempt,
+                    error=f"{type(llm_exc).__name__}: {llm_exc}",
+                )
+
+            if not retry_plan.can_answer:
+                return QAResult(
+                    question=question,
+                    status="UNANSWERABLE",
+                    sql=last_sql,
+                    attempts=attempt,
+                    explanation=retry_plan.reason,
+                )
+
+            candidate_sql = _strip_sql_fences(retry_plan.sql)
+            continue
+
+        try:
+            explanation = _generate_explanation(
+                active_client,
+                model=resolved_model,
+                question=question.strip(),
+                sql=sanitized_sql,
+                columns=query_res["columns"],
+                rows=query_res["rows"],
+                truncated=query_res["truncated"],
+            )
+        except Exception as llm_exc:
+            return QAResult(
+                question=question,
+                status="FAILED",
+                sql=sanitized_sql,
+                columns=query_res["columns"],
+                rows=query_res["rows"],
+                truncated=query_res["truncated"],
+                attempts=attempt,
+                error=f"{type(llm_exc).__name__}: {llm_exc}",
+            )
+
+        return QAResult(
+            question=question,
+            status="ANSWERED",
+            sql=sanitized_sql,
+            columns=query_res["columns"],
+            rows=query_res["rows"],
+            truncated=query_res["truncated"],
+            attempts=attempt,
+            explanation=explanation,
+        )
+
+    return QAResult(
+        question=question,
+        status="FAILED",
+        sql=last_sql,
+        attempts=total_allowed_attempts,
+        error=last_error or "Unknown execution failure.",
+    )
+
+
+def _format_cli_output(result: QAResult) -> str:
+    """Format a QAResult cleanly for terminal display."""
+    lines = [
+        f"Status: {result.status} (attempts: {result.attempts})",
+    ]
+    if result.sql:
+        lines.append(f"SQL: {result.sql}")
+    if result.explanation:
+        lines.append(f"Answer: {result.explanation}")
+    if result.columns:
+        lines.append(
+            f"Rows ({len(result.rows)}{', truncated' if result.truncated else ''}): "
+            f"columns={result.columns}"
+        )
+        for row in result.rows[:10]:
+            lines.append(f"  {row}")
+        if len(result.rows) > 10:
+            lines.append(f"  ... ({len(result.rows) - 10} more rows)")
+    if result.error:
+        lines.append(f"Error: {result.error}")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint: python -m app.qa_agent \"your question\"."""
+    parser = argparse.ArgumentParser(
+        description="Ask a natural-language question about data/ecommerce.db."
+    )
+    parser.add_argument("question", help="Natural-language question to answer.")
+    parser.add_argument(
+        "--max-rows",
+        type=int,
+        default=100,
+        help="Maximum rows to fetch from SQLite (default: 100).",
+    )
+    parser.add_argument(
+        "--max-retries",
+        type=int,
+        default=2,
+        help="Maximum SQL self-correction retries (default: 2).",
+    )
+    parser.add_argument(
+        "--model",
+        default=None,
+        help=f"Gemini model ID (default: {DEFAULT_MODEL}).",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print raw QAResult JSON instead of formatted text.",
+    )
+    args = parser.parse_args(argv)
+
+    result = answer_question(
+        args.question,
+        max_rows=args.max_rows,
+        max_retries=args.max_retries,
+        model=args.model,
+    )
+    if args.json:
+        print(result.model_dump_json(indent=2))
+    else:
+        print(_format_cli_output(result))
+
+    return 0 if result.status != "FAILED" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
