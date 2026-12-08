@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from typing import TypedDict
+
 SCHEMA_CONTEXT = """
 SQLite E-Commerce Database Schema Guide (Indian E-Commerce Dataset)
 ==================================================================
@@ -133,6 +136,60 @@ CRITICAL AGGREGATION WARNING:
 """.strip()
 
 
+_TABLE_HEADER_RE = re.compile(r"^Table\s+`([a-zA-Z0-9_]+)`\s+\(([^)]+)\)$")
+_COLUMN_LINE_RE = re.compile(r"^-\s+`([a-zA-Z0-9_]+)`\s+\(([A-Z]+)\):\s+(.+)$")
+
+
+class ColumnDoc(TypedDict):
+    """Documented metadata for a single column."""
+
+    name: str
+    type: str
+    description: str
+
+
+class TableDoc(TypedDict):
+    """Documented metadata for a single database table."""
+
+    name: str
+    description: str
+    columns: dict[str, ColumnDoc]
+
+
 def get_schema_context() -> str:
     """Return the plain-English schema guide for LLM SQL generation."""
     return SCHEMA_CONTEXT
+
+
+def get_schema_descriptions() -> dict[str, TableDoc]:
+    """Parse table and column descriptions from `SCHEMA_CONTEXT` in canonical order."""
+    tables: dict[str, TableDoc] = {}
+    current_table: TableDoc | None = None
+
+    for raw_line in SCHEMA_CONTEXT.splitlines():
+        line = raw_line.strip()
+        table_match = _TABLE_HEADER_RE.match(line)
+        if table_match:
+            table_name, summary = table_match.groups()
+            description = summary.split("; ", 1)[1] if "; " in summary else summary
+            current_table = {
+                "name": table_name,
+                "description": description,
+                "columns": {},
+            }
+            tables[table_name] = current_table
+            continue
+
+        if current_table is not None:
+            col_match = _COLUMN_LINE_RE.match(line)
+            if col_match:
+                col_name, col_type, col_desc = col_match.groups()
+                current_table["columns"][col_name] = {
+                    "name": col_name,
+                    "type": col_type,
+                    "description": col_desc,
+                }
+            elif line and not line.startswith("-"):
+                current_table = None
+
+    return tables

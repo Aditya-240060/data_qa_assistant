@@ -294,6 +294,242 @@ class TestQAAgent(unittest.TestCase):
         self.assertEqual(len(sleep_calls), 2)
         self.assertLess(sleep_calls[0], sleep_calls[1])  # exponential increase
 
+    def test_falls_back_from_flash_to_flash_lite_after_transient_retries(self) -> None:
+        err_503 = genai_errors.ServerError(
+            503, {"error": {"message": "Service Unavailable", "status": "UNAVAILABLE"}}
+        )
+        err_429 = genai_errors.ClientError(
+            429, {"error": {"message": "Rate limited", "status": "RESOURCE_EXHAUSTED"}}
+        )
+        plan_resp = SimpleNamespace(
+            parsed=SQLPlan(
+                can_answer=True,
+                reason="Count sellers.",
+                sql="SELECT COUNT(*) AS seller_count FROM sellers",
+            )
+        )
+        explain_resp = SimpleNamespace(text="There are 1,000 sellers.")
+        # 4 transient failures exhaust gemini-3.5-flash, then fallback flash-lite succeeds
+        client = _make_fake_client(
+            err_503, err_503, err_429, err_503, plan_resp, explain_resp
+        )
+
+        original_sleep = qa_agent._generate_content_with_retry.retry.sleep
+        qa_agent._generate_content_with_retry.retry.sleep = lambda _: None
+        try:
+            result = answer_question("How many sellers are there?", client=client)
+        finally:
+            qa_agent._generate_content_with_retry.retry.sleep = original_sleep
+
+        self.assertEqual(result.status, "ANSWERED")
+        self.assertEqual(result.rows, [[1000]])
+        self.assertEqual(result.explanation, "There are 1,000 sellers.")
+        models_called = [call["model"] for call in client.models.calls]
+        self.assertEqual(
+            models_called,
+            [
+                "gemini-3.5-flash",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash-lite",
+            ],
+        )
+
+    def test_falls_back_from_flash_lite_to_flash_after_transient_retries(self) -> None:
+        err_429 = genai_errors.ClientError(
+            429, {"error": {"message": "Rate limited", "status": "RESOURCE_EXHAUSTED"}}
+        )
+        plan_resp = SimpleNamespace(
+            parsed=SQLPlan(
+                can_answer=True,
+                reason="Count customers.",
+                sql="SELECT COUNT(*) AS customer_count FROM customers",
+            )
+        )
+        explain_resp = SimpleNamespace(text="There are 8,000 customers.")
+        client = _make_fake_client(
+            err_429, err_429, err_429, err_429, plan_resp, explain_resp
+        )
+
+        original_sleep = qa_agent._generate_content_with_retry.retry.sleep
+        qa_agent._generate_content_with_retry.retry.sleep = lambda _: None
+        try:
+            result = answer_question(
+                "How many customers are there?",
+                model="gemini-3.5-flash-lite",
+                client=client,
+            )
+        finally:
+            qa_agent._generate_content_with_retry.retry.sleep = original_sleep
+
+        self.assertEqual(result.status, "ANSWERED")
+        self.assertEqual(result.rows, [[8000]])
+        models_called = [call["model"] for call in client.models.calls]
+        self.assertEqual(
+            models_called,
+            [
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash",
+            ],
+        )
+
+    def test_non_transient_error_does_not_trigger_fallback(self) -> None:
+        err_400 = genai_errors.ClientError(
+            400, {"error": {"message": "Invalid argument", "status": "INVALID_ARGUMENT"}}
+        )
+        client = _make_fake_client(err_400)
+
+        result = answer_question("How many sellers are there?", client=client)
+
+        self.assertEqual(result.status, "FAILED")
+        self.assertEqual(len(client.models.calls), 1)
+        self.assertIn("ClientError", result.error or "")
+
+    def test_explanation_succeeds_via_model_fallback_without_degrading(self) -> None:
+        err_503 = genai_errors.ServerError(
+            503, {"error": {"message": "Service Unavailable", "status": "UNAVAILABLE"}}
+        )
+        plan_resp = SimpleNamespace(
+            parsed=SQLPlan(
+                can_answer=True,
+                reason="Count sellers.",
+                sql="SELECT COUNT(*) AS seller_count FROM sellers",
+            )
+        )
+        explain_resp = SimpleNamespace(text="There are 1,000 sellers in the database.")
+        client = _make_fake_client(
+            plan_resp, err_503, err_503, err_503, err_503, explain_resp
+        )
+
+        original_sleep = qa_agent._generate_content_with_retry.retry.sleep
+        qa_agent._generate_content_with_retry.retry.sleep = lambda _: None
+        try:
+            result = answer_question("How many sellers are there?", client=client)
+        finally:
+            qa_agent._generate_content_with_retry.retry.sleep = original_sleep
+
+        self.assertEqual(result.status, "ANSWERED")
+        self.assertEqual(result.explanation, "There are 1,000 sellers in the database.")
+        self.assertIsNone(result.error)
+        self.assertEqual(
+            [c["model"] for c in client.models.calls],
+            [
+                "gemini-3.5-flash",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash-lite",
+            ],
+        )
+
+    def test_explanation_transient_failure_degrades_gracefully_to_answered(self) -> None:
+        err_503 = genai_errors.ServerError(
+            503, {"error": {"message": "Service Unavailable", "status": "UNAVAILABLE"}}
+        )
+        err_429 = genai_errors.ClientError(
+            429, {"error": {"message": "Rate limited", "status": "RESOURCE_EXHAUSTED"}}
+        )
+        plan_resp = SimpleNamespace(
+            parsed=SQLPlan(
+                can_answer=True,
+                reason="Count orders grouped by status.",
+                sql=(
+                    "SELECT order_status, COUNT(*) AS order_count "
+                    "FROM orders GROUP BY order_status ORDER BY order_count DESC"
+                ),
+            )
+        )
+        # SQL planning succeeds, then explanation fails all 4 attempts on both models
+        client = _make_fake_client(
+            plan_resp,
+            err_503,
+            err_503,
+            err_503,
+            err_503,
+            err_429,
+            err_429,
+            err_429,
+            err_429,
+        )
+
+        original_sleep = qa_agent._generate_content_with_retry.retry.sleep
+        qa_agent._generate_content_with_retry.retry.sleep = lambda _: None
+        try:
+            result = answer_question("How many orders are there by status?", client=client)
+        finally:
+            qa_agent._generate_content_with_retry.retry.sleep = original_sleep
+
+        self.assertEqual(result.status, "ANSWERED")
+        self.assertIsNone(result.error)
+        self.assertEqual(result.attempts, 1)
+        self.assertEqual(result.columns, ["order_status", "order_count"])
+        self.assertEqual(
+            result.rows,
+            [["delivered", 19042], ["shipped", 492], ["canceled", 466]],
+        )
+        self.assertIn("3 rows", result.explanation)
+        self.assertIn("delivered", result.explanation)
+        self.assertIn("19,042", result.explanation)
+        self.assertIn("temporarily unavailable", result.explanation.lower())
+        self.assertEqual(
+            [c["model"] for c in client.models.calls],
+            [
+                "gemini-3.5-flash",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash-lite",
+            ],
+        )
+
+    def test_explanation_fallback_formats_single_truncated_and_empty_results(self) -> None:
+        single_msg = qa_agent._build_fallback_explanation(
+            columns=["total_orders"],
+            rows=[[20000]],
+            truncated=True,
+        )
+        self.assertIn("1 row", single_msg)
+        self.assertIn("total_orders: 20,000", single_msg)
+        self.assertIn("truncated", single_msg.lower())
+
+        empty_msg = qa_agent._build_fallback_explanation(
+            columns=["order_id"],
+            rows=[],
+            truncated=False,
+        )
+        self.assertIn("no matching records", empty_msg.lower())
+
+    def test_explanation_non_transient_failure_still_marks_failed(self) -> None:
+        plan_resp = SimpleNamespace(
+            parsed=SQLPlan(
+                can_answer=True,
+                reason="Count sellers.",
+                sql="SELECT COUNT(*) AS seller_count FROM sellers",
+            )
+        )
+        err_400 = genai_errors.ClientError(
+            400, {"error": {"message": "Invalid argument", "status": "INVALID_ARGUMENT"}}
+        )
+        client = _make_fake_client(plan_resp, err_400)
+
+        result = answer_question("How many sellers are there?", client=client)
+
+        self.assertEqual(result.status, "FAILED")
+        self.assertEqual(result.rows, [[1000]])
+        self.assertIsNotNone(result.error)
+        self.assertIn("ClientError", result.error or "")
+
     def test_cli_json_output(self) -> None:
         fake_res = QAResult(
             question="How many orders?",

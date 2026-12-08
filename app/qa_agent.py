@@ -23,7 +23,13 @@ from app.schema import get_schema_context
 from app.sql_guard import UnsafeSQLError, sanitize_sql
 
 DEFAULT_MODEL = "gemini-3.5-flash"
+FALLBACK_MODEL = "gemini-3.5-flash-lite"
+_MODEL_FALLBACKS: dict[str, str] = {
+    DEFAULT_MODEL: FALLBACK_MODEL,
+    FALLBACK_MODEL: DEFAULT_MODEL,
+}
 _TRANSIENT_STATUS_CODES = frozenset({429, 503})
+_TRANSIENT_STATUS_NAMES = frozenset({"UNAVAILABLE", "RESOURCE_EXHAUSTED"})
 _CODE_FENCE_RE = re.compile(r"^```(?:sql)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
 
 QAStatus = Literal["ANSWERED", "UNANSWERABLE", "FAILED"]
@@ -60,10 +66,17 @@ class QAResult(BaseModel):
 
 def _is_transient_gemini_error(exc: BaseException) -> bool:
     """Return True for HTTP 429 or 503 transient errors from Gemini."""
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    if code in _TRANSIENT_STATUS_CODES:
+        return True
     if isinstance(exc, genai_errors.APIError):
-        return getattr(exc, "code", None) in _TRANSIENT_STATUS_CODES
-    status = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-    return status in _TRANSIENT_STATUS_CODES
+        return getattr(exc, "status", None) in _TRANSIENT_STATUS_NAMES
+    return getattr(exc, "status", None) in _TRANSIENT_STATUS_NAMES
+
+
+def _get_fallback_model(model: str) -> Optional[str]:
+    """Return the paired fallback model between flash and flash-lite, if applicable."""
+    return _MODEL_FALLBACKS.get(model)
 
 
 @retry(
@@ -85,6 +98,37 @@ def _generate_content_with_retry(
         contents=contents,
         config=config,
     )
+
+
+def _generate_content_with_fallback(
+    client: Any,
+    *,
+    model: str,
+    contents: str,
+    config: genai_types.GenerateContentConfig,
+) -> tuple[Any, str]:
+    """Call Gemini with retries, falling back between flash and flash-lite on 429/503."""
+    try:
+        response = _generate_content_with_retry(
+            client,
+            model=model,
+            contents=contents,
+            config=config,
+        )
+        return response, model
+    except Exception as primary_exc:
+        if not _is_transient_gemini_error(primary_exc):
+            raise
+        fallback_model = _get_fallback_model(model)
+        if not fallback_model:
+            raise
+        response = _generate_content_with_retry(
+            client,
+            model=fallback_model,
+            contents=contents,
+            config=config,
+        )
+        return response, fallback_model
 
 
 def _create_client() -> genai.Client:
@@ -130,6 +174,7 @@ def _request_sql_plan(
     max_rows: int,
     failed_sql: Optional[str] = None,
     error_message: Optional[str] = None,
+    used_model_out: Optional[list[str]] = None,
 ) -> SQLPlan:
     """Ask Gemini to generate (or self-correct) a SQLite query plan."""
     system_instruction = (
@@ -161,13 +206,75 @@ def _request_sql_plan(
         response_mime_type="application/json",
         response_schema=SQLPlan,
     )
-    response = _generate_content_with_retry(
+    response, used_model = _generate_content_with_fallback(
         client,
         model=model,
         contents=prompt,
         config=config,
     )
+    if used_model_out is not None:
+        used_model_out.append(used_model)
     return _parse_sql_plan(response)
+
+
+def _format_fallback_value(value: Any) -> str:
+    """Format a scalar query result value deterministically for fallback summaries."""
+    if value is None:
+        return "NULL"
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, (int, float)):
+        return f"{value:,}"
+    return str(value)
+
+
+def _build_fallback_explanation(
+    *,
+    columns: list[str],
+    rows: list[list[Any]],
+    truncated: bool,
+) -> str:
+    """Build a deterministic summary grounded in query rows if LLM explanation fails."""
+    row_count = len(rows)
+    if row_count == 0:
+        return (
+            "Query executed successfully, and no matching records were found. "
+            "(Summary generated without AI because the explanation service was temporarily unavailable.)"
+        )
+
+    trunc_note = (
+        f" Note: results were truncated at {row_count:,} rows by the row limit."
+        if truncated
+        else ""
+    )
+    fallback_note = (
+        " (Summary generated deterministically because the AI explanation service "
+        "was temporarily unavailable.)"
+    )
+
+    if row_count == 1:
+        row_pairs = ", ".join(
+            f"{col}: {_format_fallback_value(val)}"
+            for col, val in zip(columns, rows[0])
+        )
+        return f"Query returned 1 row ({row_pairs}).{trunc_note}{fallback_note}"
+
+    preview_limit = 3
+    preview_items: list[str] = []
+    for idx, row in enumerate(rows[:preview_limit], start=1):
+        row_pairs = ", ".join(
+            f"{col}={_format_fallback_value(val)}"
+            for col, val in zip(columns, row)
+        )
+        preview_items.append(f"[{idx}] {row_pairs}")
+
+    remaining = row_count - len(preview_items)
+    more_note = f"; ... (+{remaining:,} more rows in table)" if remaining > 0 else ""
+    col_list = ", ".join(columns)
+    return (
+        f"Query returned {row_count:,} rows (columns: {col_list}). "
+        f"Sample results: {'; '.join(preview_items)}{more_note}.{trunc_note}{fallback_note}"
+    )
 
 
 def _generate_explanation(
@@ -179,6 +286,7 @@ def _generate_explanation(
     columns: list[str],
     rows: list[list[Any]],
     truncated: bool,
+    used_model_out: Optional[list[str]] = None,
 ) -> str:
     """Ask Gemini for a concise answer grounded strictly in the query output."""
     payload = {
@@ -202,12 +310,14 @@ def _generate_explanation(
         system_instruction=system_instruction,
         temperature=0.1,
     )
-    response = _generate_content_with_retry(
+    response, used_model = _generate_content_with_fallback(
         client,
         model=model,
         contents=f"Query result payload:\n{json.dumps(payload, ensure_ascii=False)}",
         config=config,
     )
+    if used_model_out is not None:
+        used_model_out.append(used_model)
     return (getattr(response, "text", None) or "").strip()
 
 
@@ -233,19 +343,23 @@ def answer_question(
 
     if model is None:
         load_dotenv()
-    resolved_model = model or os.getenv("GEMINI_MODEL") or DEFAULT_MODEL
+    active_model = model or os.getenv("GEMINI_MODEL") or DEFAULT_MODEL
     target_db = db_path if db_path is not None else DEFAULT_DB_PATH
     schema_context = get_schema_context()
 
     try:
         active_client = client if client is not None else _create_client()
+        used_models: list[str] = []
         plan = _request_sql_plan(
             active_client,
-            model=resolved_model,
+            model=active_model,
             schema_context=schema_context,
             question=question.strip(),
             max_rows=max_rows,
+            used_model_out=used_models,
         )
+        if used_models:
+            active_model = used_models[-1]
     except Exception as exc:
         return QAResult(
             question=question,
@@ -289,15 +403,19 @@ def answer_question(
                 )
 
             try:
+                retry_models: list[str] = []
                 retry_plan = _request_sql_plan(
                     active_client,
-                    model=resolved_model,
+                    model=active_model,
                     schema_context=schema_context,
                     question=question.strip(),
                     max_rows=max_rows,
                     failed_sql=last_sql or "",
                     error_message=last_error,
+                    used_model_out=retry_models,
                 )
+                if retry_models:
+                    active_model = retry_models[-1]
             except Exception as llm_exc:
                 return QAResult(
                     question=question,
@@ -322,7 +440,7 @@ def answer_question(
         try:
             explanation = _generate_explanation(
                 active_client,
-                model=resolved_model,
+                model=active_model,
                 question=question.strip(),
                 sql=sanitized_sql,
                 columns=query_res["columns"],
@@ -330,16 +448,23 @@ def answer_question(
                 truncated=query_res["truncated"],
             )
         except Exception as llm_exc:
-            return QAResult(
-                question=question,
-                status="FAILED",
-                sql=sanitized_sql,
-                columns=query_res["columns"],
-                rows=query_res["rows"],
-                truncated=query_res["truncated"],
-                attempts=attempt,
-                error=f"{type(llm_exc).__name__}: {llm_exc}",
-            )
+            if _is_transient_gemini_error(llm_exc):
+                explanation = _build_fallback_explanation(
+                    columns=query_res["columns"],
+                    rows=query_res["rows"],
+                    truncated=query_res["truncated"],
+                )
+            else:
+                return QAResult(
+                    question=question,
+                    status="FAILED",
+                    sql=sanitized_sql,
+                    columns=query_res["columns"],
+                    rows=query_res["rows"],
+                    truncated=query_res["truncated"],
+                    attempts=attempt,
+                    error=f"{type(llm_exc).__name__}: {llm_exc}",
+                )
 
         return QAResult(
             question=question,
